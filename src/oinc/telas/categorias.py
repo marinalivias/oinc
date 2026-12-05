@@ -39,8 +39,8 @@ class TelaCategorias(ft.Column):
         self.detalhe: Categoria | None = None
         self.tipo = ft.SegmentedButton(
             segments=[
-                ft.Segment("despesa", label=ft.Text("Despesas")),
-                ft.Segment("receita", label=ft.Text("Receitas")),
+                ft.Segment("despesa", label=ft.Text("Gastos")),
+                ft.Segment("receita", label=ft.Text("Entradas")),
             ],
             selected=["despesa"],
             on_change=lambda _: self.atualizar(),

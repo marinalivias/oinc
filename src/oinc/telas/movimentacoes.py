@@ -1,3 +1,4 @@
+import calendar
 import sqlite3
 from datetime import date
 
@@ -16,13 +17,16 @@ from oinc.telas.componentes import (
     SeletorMes,
     avisar,
     bolinha,
+    cartao,
     confirmar,
     data_amigavel,
     titulo,
     vazio,
 )
-from oinc.telas.tema import FONTE_SEMI, RAIO
-from oinc.util import formatar, para_centavos
+from oinc.telas.tema import FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
+from oinc.util import MESES, formatar, formatar_data, para_centavos
+
+DIAS_SEMANA = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
 
 TODAS = "todas"
 SEM_METODO = "nenhum"
@@ -67,9 +71,9 @@ class FormularioMovimentacao:
         tipo = base.tipo if base else "despesa"
         self.tipo = ft.SegmentedButton(
             segments=[
-                ft.Segment("despesa", label=ft.Text("Despesa")),
-                ft.Segment("receita", label=ft.Text("Receita")),
-                ft.Segment("transferencia", label=ft.Text("Transferência")),
+                ft.Segment("despesa", label=ft.Text("Gasto")),
+                ft.Segment("receita", label=ft.Text("Entrada")),
+                ft.Segment("transferencia", label=ft.Text("Transferência"), visible=len(self.contas) > 1),
             ],
             selected=[tipo],
             on_change=self.mudar_tipo,
@@ -112,6 +116,7 @@ class FormularioMovimentacao:
             width=110,
         )
         self.categoria = ft.Dropdown(label="Categoria", expand=True, enable_filter=True, editable=True)
+        self.linha_conta = ft.Row([self.conta], visible=len(self.contas) > 1)
         self.linha_destino = ft.Row([self.destino])
         self.linha_categoria = ft.Row([self.categoria])
         self.linha_metodo = ft.Row([self.metodo, self.parcelas])
@@ -136,7 +141,7 @@ class FormularioMovimentacao:
                         ft.Row([self.valor, self.data]),
                         ft.Row([self.descricao]),
                         self.linha_categoria,
-                        ft.Row([self.conta]),
+                        self.linha_conta,
                         self.linha_destino,
                         self.linha_metodo,
                         self.aviso_parcela,
@@ -173,6 +178,7 @@ class FormularioMovimentacao:
 
     def ajustar_campos(self, tipo: str) -> None:
         self.linha_destino.visible = tipo == "transferencia"
+        self.linha_conta.visible = len(self.contas) > 1
         self.linha_categoria.visible = tipo != "transferencia"
         self.linha_metodo.visible = tipo != "transferencia"
         self.conta.label = "Da conta" if tipo == "transferencia" else "Conta"
@@ -345,10 +351,11 @@ class BarraRapida(ft.Container):
 
 class TelaMovimentacoes(ft.Column):
     def __init__(self, page: ft.Page, con: sqlite3.Connection):
-        super().__init__(expand=True, spacing=14)
+        super().__init__(expand=True, spacing=14, scroll=ft.ScrollMode.AUTO)
         self._page = page
         self.con = con
         self.repo = RepositorioMovimentacoes(con)
+        self.varias_contas = False
         self.seletor = SeletorMes(lambda *_: self.atualizar())
         self.filtro_conta = ft.Dropdown(
             label="Conta",
@@ -362,9 +369,10 @@ class TelaMovimentacoes(ft.Column):
             border_radius=RAIO,
             dense=True,
             on_change=lambda _: self.atualizar(),
-            width=320,
+            width=340,
         )
-        self.lista = ft.ListView(expand=True, spacing=2)
+        self.lista = ft.Column(spacing=12)
+        self.painel = ft.Column(spacing=12)
         self.totais = ft.Text(color=ft.Colors.ON_SURFACE_VARIANT)
         self.controls = [
             ft.Row(
@@ -376,8 +384,15 @@ class TelaMovimentacoes(ft.Column):
             ),
             BarraRapida(page, con, self.atualizar),
             ft.Row([self.seletor, self.filtro_conta, self.busca], wrap=True, spacing=16),
-            self.totais,
-            self.lista,
+            ft.ResponsiveRow(
+                [
+                    ft.Container(ft.Column([self.totais, self.lista], spacing=8), col={"lg": 8}),
+                    ft.Container(self.painel, col={"lg": 4}),
+                ],
+                spacing=16,
+                run_spacing=16,
+                vertical_alignment=ft.CrossAxisAlignment.START,
+            ),
         ]
 
     def atualizar(self, *_):
@@ -423,7 +438,7 @@ class TelaMovimentacoes(ft.Column):
             )
         )
 
-    def item(self, m: dict, mostrar_ano: bool = False) -> ft.ListTile:
+    def item(self, m: dict, mostrar_ano: bool = False, mostrar_data: bool = True) -> ft.ListTile:
         conta_filtrada = self.filtro_conta.value if self.filtro_conta.value != TODAS else None
         if m["tipo"] == "transferencia":
             cor = ft.Colors.OUTLINE
@@ -443,7 +458,8 @@ class TelaMovimentacoes(ft.Column):
             sinal = 1 if m["tipo"] == "receita" else -1
             valor = formatar(sinal * m["valor"], sinal=True)
             cor_valor = COR_RECEITA if m["tipo"] == "receita" else COR_DESPESA
-        detalhes = [data_amigavel(m["data"]) if not mostrar_ano else m["data"][8:10] + "/" + m["data"][5:7] + "/" + m["data"][:4], categoria, contas]
+        quando = formatar_data(m["data"]) if mostrar_ano else data_amigavel(m["data"])
+        detalhes = [quando if mostrar_data else "", categoria, contas if self.varias_contas or m["tipo"] == "transferencia" else ""]
         if m.get("metodo"):
             detalhes.append(METODOS.get(m["metodo"], ""))
         selos = []
@@ -484,8 +500,165 @@ class TelaMovimentacoes(ft.Column):
             on_click=lambda _: self.abrir_formulario(mov),
         )
 
+    def grupo_dia(self, dia: str, movs: list[dict]) -> ft.Container:
+        saiu = sum(m["valor"] for m in movs if m["tipo"] == "despesa")
+        entrou = sum(m["valor"] for m in movs if m["tipo"] == "receita")
+        valor_dia = date.fromisoformat(dia)
+        nome = data_amigavel(dia)
+        if nome in ("Hoje", "Ontem"):
+            nome = f"{nome}, {valor_dia.day} de {MESES[valor_dia.month - 1].lower()}"
+        else:
+            nome = f"{DIAS_SEMANA[valor_dia.weekday()]}, {valor_dia.day} de {MESES[valor_dia.month - 1].lower()}"
+        resumo = []
+        if entrou:
+            resumo.append(ft.Text(formatar(entrou, sinal=True), size=12, color=COR_RECEITA, font_family=FONTE_SEMI))
+        if saiu:
+            resumo.append(ft.Text(formatar(-saiu), size=12, color=COR_DESPESA, font_family=FONTE_SEMI))
+        return cartao(
+            ft.Column(
+                [
+                    ft.Row(
+                        [ft.Text(nome, font_family=FONTE_BOLD, size=14), ft.Row(resumo, spacing=10)],
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    ),
+                    ft.Column([self.item(m, mostrar_data=False) for m in movs], spacing=0),
+                ],
+                spacing=2,
+            ),
+            padding=ft.Padding.only(left=8, right=8, top=12, bottom=4),
+        )
+
+    def bloco(self, titulo_bloco: str, conteudo: list[ft.Control]) -> ft.Container:
+        return cartao(ft.Column([ft.Text(titulo_bloco, font_family=FONTE_BOLD, size=15)] + conteudo, spacing=8))
+
+    def montar_painel(self, movs: list[dict], termo: str) -> None:
+        receitas = sum(m["valor"] for m in movs if m["tipo"] == "receita")
+        gastos = [m for m in movs if m["tipo"] == "despesa"]
+        despesas = sum(m["valor"] for m in gastos)
+
+        def numero(rotulo, valor, fundo, cor):
+            return ft.Container(
+                ft.Column([ft.Text(rotulo, size=12, color=cor, font_family=FONTE_SEMI), ft.Text(valor, size=17, font_family=FONTE_BLACK)], spacing=2),
+                bgcolor=fundo,
+                border_radius=RAIO,
+                padding=12,
+                expand=True,
+            )
+
+        blocos = [
+            ft.Row(
+                [
+                    numero("Entrou", formatar(receitas), ft.Colors.SECONDARY_CONTAINER, ft.Colors.ON_SECONDARY_CONTAINER),
+                    numero("Saiu", formatar(despesas), ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER),
+                ],
+                spacing=10,
+            )
+        ]
+        if not termo:
+            blocos.append(
+                ft.Row(
+                    [numero("Sobrou", formatar(receitas - despesas, sinal=True), ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER)],
+                )
+            )
+        if gastos:
+            hoje = date.today()
+            if termo:
+                meses = {}
+                for m in gastos:
+                    meses[m["data"][:7]] = meses.get(m["data"][:7], 0) + m["valor"]
+                blocos.append(
+                    self.bloco(
+                        "Por mês",
+                        [
+                            ft.Row(
+                                [ft.Text(f"{MESES[int(k[5:]) - 1]} {k[:4]}", expand=True), ft.Text(formatar(v), font_family=FONTE_SEMI)]
+                            )
+                            for k, v in sorted(meses.items(), reverse=True)[:8]
+                        ]
+                        + [
+                            ft.Text(
+                                f"{len(gastos)} vezes, em média {formatar(despesas // len(gastos))} cada",
+                                size=12,
+                                color=ft.Colors.ON_SURFACE_VARIANT,
+                            )
+                        ],
+                    )
+                )
+            else:
+                atual = (self.seletor.ano, self.seletor.mes) == (hoje.year, hoje.month)
+                dias = hoje.day if atual else calendar.monthrange(self.seletor.ano, self.seletor.mes)[1]
+                maior = max(gastos, key=lambda m: m["valor"])
+                blocos.append(
+                    self.bloco(
+                        "Em números",
+                        [
+                            self.linha_info(ft.Icons.CALENDAR_TODAY_ROUNDED, "Média por dia", formatar(despesas // max(dias, 1))),
+                            self.linha_info(ft.Icons.RECEIPT_ROUNDED, "Gastos lançados", str(len(gastos))),
+                            self.linha_info(ft.Icons.TRENDING_UP_ROUNDED, "Maior gasto", f"{maior['descricao'] or maior['categoria_nome']}, {formatar(maior['valor'])}"),
+                        ],
+                    )
+                )
+            categorias = {}
+            for m in gastos:
+                chave = m["categoria_pai_nome"] or m["categoria_nome"]
+                atual_cat = categorias.get(chave, [0, m["categoria_icone"], m["categoria_cor"]])
+                atual_cat[0] += m["valor"]
+                categorias[chave] = atual_cat
+            topo = max(v[0] for v in categorias.values())
+            blocos.append(
+                self.bloco(
+                    "Por categoria",
+                    [
+                        ft.Row(
+                            [
+                                bolinha(icone_, cor, 28),
+                                ft.Column(
+                                    [
+                                        ft.Row([ft.Text(nome, size=13, expand=True), ft.Text(formatar(valor), size=13, font_family=FONTE_SEMI)]),
+                                        ft.ProgressBar(value=valor / topo, color=cor, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, bar_height=5, border_radius=4),
+                                    ],
+                                    spacing=2,
+                                    expand=True,
+                                ),
+                            ],
+                            spacing=8,
+                        )
+                        for nome, (valor, icone_, cor) in sorted(categorias.items(), key=lambda x: -x[1][0])[:6]
+                    ],
+                )
+            )
+            metodos = {}
+            for m in gastos:
+                nome = METODOS.get(m.get("metodo") or "", "Sem método")
+                metodos[nome] = metodos.get(nome, 0) + m["valor"]
+            blocos.append(
+                self.bloco(
+                    "Como pagou",
+                    [
+                        ft.Row(
+                            [ft.Text(nome, expand=True, size=13), ft.Text(f"{formatar(valor)}  ({valor * 100 / despesas:.0f}%)", size=13, color=ft.Colors.ON_SURFACE_VARIANT)]
+                        )
+                        for nome, valor in sorted(metodos.items(), key=lambda x: -x[1])
+                    ],
+                )
+            )
+        self.painel.controls = blocos
+
+    @staticmethod
+    def linha_info(icone_, rotulo, valor):
+        return ft.Row(
+            [
+                ft.Icon(icone_, size=18, color=ft.Colors.PRIMARY),
+                ft.Text(rotulo, expand=True, size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Text(valor, size=13, font_family=FONTE_SEMI),
+            ],
+            spacing=8,
+        )
+
     def recarregar(self) -> None:
         contas = RepositorioContas(self.con).listar()
+        self.varias_contas = len(contas) > 1
+        self.filtro_conta.visible = self.varias_contas
         self.filtro_conta.options = [ft.DropdownOption(key=TODAS, text="Todas")] + [
             ft.DropdownOption(key=c.id, text=c.nome) for c in contas
         ]
@@ -500,16 +673,23 @@ class TelaMovimentacoes(ft.Column):
                 movs = [m for m in movs if conta_id in (m["conta_id"], m["conta_destino_id"])]
         else:
             movs = self.repo.listar_mes(self.seletor.ano, self.seletor.mes, conta_id)
-        receitas = sum(m["valor"] for m in movs if m["tipo"] == "receita")
-        despesas = sum(m["valor"] for m in movs if m["tipo"] == "despesa")
         prefixo = f'Busca por "{termo}" em todos os meses: ' if termo else ""
-        self.totais.value = (
-            f"{prefixo}{len(movs)} lançamentos   Entrou {formatar(receitas)}   Saiu {formatar(despesas)}"
-        )
+        self.totais.value = f"{prefixo}{len(movs)} lançamento{'s' if len(movs) != 1 else ''}"
         self.seletor.disabled = bool(termo)
-        self.lista.controls = [self.item(m, mostrar_ano=bool(termo)) for m in movs] or [
-            vazio(
-                "Nada encontrado" if termo else "Nenhum lançamento neste mês",
-                "" if termo else "Use a barra acima para registrar rapidinho.",
-            )
-        ]
+        if not movs:
+            self.lista.controls = [
+                cartao(
+                    vazio(
+                        "Nada encontrado" if termo else "Nenhum lançamento neste mês",
+                        "" if termo else "Use a barra acima para registrar rapidinho.",
+                    )
+                )
+            ]
+        elif termo:
+            self.lista.controls = [cartao(ft.Column([self.item(m, mostrar_ano=True) for m in movs], spacing=0))]
+        else:
+            dias: dict[str, list[dict]] = {}
+            for m in movs:
+                dias.setdefault(m["data"], []).append(m)
+            self.lista.controls = [self.grupo_dia(dia, itens) for dia, itens in dias.items()]
+        self.montar_painel(movs, termo)

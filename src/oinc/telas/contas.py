@@ -35,10 +35,26 @@ class TelaContas(ft.Column):
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
-            ft.Text(
-                "Saldo inicial é o valor que a conta tinha quando você começou a usar o app. "
-                "Em cartão de crédito, informe a fatura em aberto como valor negativo.",
-                color=ft.Colors.ON_SURFACE_VARIANT,
+            ft.Container(
+                ft.Row(
+                    [
+                        ft.Icon(ft.Icons.LIGHTBULB_ROUNDED, color=ft.Colors.ON_PRIMARY_CONTAINER),
+                        ft.Text(
+                            "Contas são os lugares onde o seu dinheiro fica: a carteira, o banco, a poupança. "
+                            "Se você usa um lugar só, deixe só uma conta (pode renomear a Carteira para o nome do seu banco) "
+                            "e o app nem pergunta a conta nos lançamentos. Se usa mais de um, cada lançamento diz de onde o dinheiro saiu "
+                            "e aqui você vê quanto tem em cada lugar.\n"
+                            "Saldo inicial é quanto a conta tinha quando você começou a usar o app.",
+                            color=ft.Colors.ON_PRIMARY_CONTAINER,
+                            expand=True,
+                        ),
+                    ],
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                    spacing=12,
+                ),
+                bgcolor=ft.Colors.PRIMARY_CONTAINER,
+                border_radius=18,
+                padding=16,
             ),
             self.lista,
         ]

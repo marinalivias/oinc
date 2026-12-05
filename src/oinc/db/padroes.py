@@ -1,4 +1,5 @@
 import sqlite3
+import unicodedata
 import uuid
 
 from oinc.util import agora
@@ -49,8 +50,71 @@ CATEGORIAS = [
 ]
 
 
+CORES_ANTIGAS = (
+    "#8D6E63", "#EF6C00", "#1E88E5", "#E53935", "#5E35B1", "#D81B60", "#00897B",
+    "#6D4C41", "#757575", "#43A047", "#7CB342", "#00ACC1", "#9E9E9E", "#607D8B",
+)
+
+NOMES_NOVOS = {"Outras receitas": "Outras entradas"}
+
+
 def id_fixo(*partes: str) -> str:
     return str(uuid.uuid5(NAMESPACE, "/".join(partes)))
+
+
+def sem_acento(texto: str) -> str:
+    return unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+
+
+def _mesclar(con: sqlite3.Connection, antigo: str, novo: str, momento: str) -> None:
+    linha = con.execute("SELECT limite FROM categoria WHERE id = ? AND excluido = 0", (antigo,)).fetchone()
+    if linha is None:
+        return
+    con.execute("UPDATE movimentacao SET categoria_id = ?, atualizado_em = ? WHERE categoria_id = ?", (novo, momento, antigo))
+    con.execute("UPDATE conta_fixa SET categoria_id = ?, atualizado_em = ? WHERE categoria_id = ?", (novo, momento, antigo))
+    con.execute(
+        "UPDATE categoria SET pai_id = ?, atualizado_em = ? WHERE pai_id = ? AND id <> ? AND excluido = 0",
+        (novo, momento, antigo, novo),
+    )
+    if linha["limite"]:
+        con.execute("UPDATE categoria SET limite = COALESCE(limite, ?) WHERE id = ?", (linha["limite"], novo))
+    con.execute("UPDATE categoria SET excluido = 1, atualizado_em = ? WHERE id = ?", (momento, antigo))
+
+
+def _arrumar_antigas(con: sqlite3.Connection, momento: str) -> None:
+    for _, nome, cor, icone, filhas in CATEGORIAS:
+        pai = id_fixo("categoria", nome)
+        for antigo in {id_fixo("categoria", sem_acento(nome))} - {pai}:
+            _mesclar(con, antigo, pai, momento)
+        con.execute(
+            "UPDATE categoria SET icone = ?, atualizado_em = ? WHERE id = ? AND icone = 'sell_rounded'", (icone, momento, pai)
+        )
+        con.execute(
+            f"UPDATE categoria SET cor = ?, atualizado_em = ? WHERE id = ? AND cor IN ({','.join('?' * len(CORES_ANTIGAS))})",
+            (cor, momento, pai, *CORES_ANTIGAS),
+        )
+        for filha, icone_filha in filhas:
+            nova = id_fixo("categoria", nome, filha)
+            antigos = {
+                id_fixo("categoria", sem_acento(nome), sem_acento(filha)),
+                id_fixo("categoria", sem_acento(nome), filha),
+                id_fixo("categoria", nome, sem_acento(filha)),
+            } - {nova}
+            for antigo in antigos:
+                _mesclar(con, antigo, nova, momento)
+            con.execute(
+                "UPDATE categoria SET icone = ?, atualizado_em = ? WHERE id = ? AND icone = 'sell_rounded'",
+                (icone_filha, momento, nova),
+            )
+            con.execute(
+                f"UPDATE categoria SET cor = ?, atualizado_em = ? WHERE id = ? AND cor IN ({','.join('?' * len(CORES_ANTIGAS))})",
+                (cor, momento, nova, *CORES_ANTIGAS),
+            )
+    for antigo, novo in NOMES_NOVOS.items():
+        con.execute(
+            "UPDATE categoria SET nome = ?, atualizado_em = ? WHERE id = ? AND nome = ?",
+            (novo, momento, id_fixo("categoria", antigo), antigo),
+        )
 
 
 def semear(con: sqlite3.Connection) -> None:
@@ -68,6 +132,7 @@ def semear(con: sqlite3.Connection) -> None:
                     sql,
                     (id_fixo("categoria", nome, filha), filha, tipo, pai, cor, icone_filha, momento, momento),
                 )
+        _arrumar_antigas(con, momento)
         con.execute(
             "INSERT OR IGNORE INTO conta (id, nome, tipo, saldo_inicial, criado_em, atualizado_em) "
             "VALUES (?, 'Carteira', 'dinheiro', 0, ?, ?)",

@@ -19,8 +19,8 @@ METODOS = {
 }
 
 TIPOS_MOVIMENTACAO = {
-    "despesa": "Despesa",
-    "receita": "Receita",
+    "despesa": "Gasto",
+    "receita": "Entrada",
     "transferencia": "Transferência",
 }
 

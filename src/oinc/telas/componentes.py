@@ -142,10 +142,10 @@ def vazio(texto: str, detalhe: str = "") -> ft.Container:
     )
 
 
-def cartao(conteudo: ft.Control, **kwargs) -> ft.Container:
+def cartao(conteudo: ft.Control, padding=16, **kwargs) -> ft.Container:
     return ft.Container(
         conteudo,
-        padding=16,
+        padding=padding,
         border_radius=RAIO,
         bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),

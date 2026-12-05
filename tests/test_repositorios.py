@@ -114,3 +114,32 @@ def test_listar_mes(con):
     linhas = repo.listar_mes(2026, 12)
     assert [l["valor"] for l in linhas] == [300, 200]
     assert linhas[0]["categoria_pai_nome"] == "Alimentação"
+
+
+def test_mescla_categorias_antigas_sem_acento(tmp_path):
+    from oinc.db.padroes import id_fixo
+    from oinc.util import agora
+
+    caminho = tmp_path / "antigo.db"
+    con = conectar(caminho)
+    momento = agora()
+    antigo = id_fixo("categoria", "Alimentacao")
+    filha = id_fixo("categoria", "Alimentacao", "Mercado")
+    with con:
+        con.execute(
+            "INSERT INTO categoria (id, nome, tipo, cor, criado_em, atualizado_em) VALUES (?, 'Alimentacao', 'despesa', '#EF6C00', ?, ?)",
+            (antigo, momento, momento),
+        )
+        con.execute(
+            "INSERT INTO categoria (id, nome, tipo, pai_id, cor, criado_em, atualizado_em) VALUES (?, 'Mercado', 'despesa', ?, '#EF6C00', ?, ?)",
+            (filha, antigo, momento, momento),
+        )
+    conta = RepositorioContas(con).listar()[0]
+    RepositorioMovimentacoes(con).salvar(Movimentacao("despesa", 400, "2026-12-05", conta.id, "Vendinha", filha))
+    con.close()
+    con = conectar(caminho)
+    nomes = [c.nome for c in RepositorioCategorias(con).listar()]
+    assert "Alimentacao" not in nomes and nomes.count("Mercado") == 1
+    mov = RepositorioMovimentacoes(con).listar()[0]
+    assert mov.categoria_id == id_fixo("categoria", "Alimentação", "Mercado")
+    assert "Outras entradas" in nomes
