@@ -6,13 +6,40 @@ AMEIXA = "#3B2232"
 MOEDA = "#F2C14E"
 RAIO = 18
 
+FONTE = "Nunito"
+FONTE_SEMI = "NunitoSemiBold"
+FONTE_BOLD = "NunitoBold"
+FONTE_BLACK = "NunitoBlack"
+
+FONTES = {
+    FONTE: "fonts/nunito-400.ttf",
+    FONTE_SEMI: "fonts/nunito-600.ttf",
+    FONTE_BOLD: "fonts/nunito-700.ttf",
+    FONTE_BLACK: "fonts/nunito-800.ttf",
+}
+
 COR_RECEITA = ft.Colors.SECONDARY
 COR_DESPESA = ft.Colors.ERROR
 COR_SALDO = ft.Colors.PRIMARY
 
 
+def textos() -> ft.TextTheme:
+    semi = ft.TextStyle(font_family=FONTE_SEMI)
+    bold = ft.TextStyle(font_family=FONTE_BOLD)
+    return ft.TextTheme(
+        title_large=bold,
+        title_medium=semi,
+        title_small=semi,
+        headline_small=bold,
+        label_large=semi,
+        label_medium=semi,
+    )
+
+
 def tema_claro() -> ft.Theme:
     return ft.Theme(
+        font_family=FONTE,
+        text_theme=textos(),
         color_scheme_seed=ROSA_FORTE,
         color_scheme=ft.ColorScheme(
             primary=ROSA_FORTE,
@@ -48,6 +75,8 @@ def tema_claro() -> ft.Theme:
 
 def tema_escuro() -> ft.Theme:
     return ft.Theme(
+        font_family=FONTE,
+        text_theme=textos(),
         color_scheme_seed=ROSA_FORTE,
         color_scheme=ft.ColorScheme(
             primary=ROSA,

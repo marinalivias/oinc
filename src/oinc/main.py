@@ -7,15 +7,18 @@ from oinc import preferencias
 from oinc.db.conexao import conectar
 from oinc.telas.categorias import TelaCategorias
 from oinc.telas.contas import TelaContas
+from oinc.telas.em_breve import TelaEmBreve
 from oinc.telas.inicio import TelaInicio
 from oinc.telas.movimentacoes import TelaMovimentacoes
-from oinc.telas.tema import tema_claro, tema_escuro
+from oinc.telas.tema import FONTES, tema_claro, tema_escuro
 
 ASSETS = str(Path(__file__).resolve().parent / "assets")
 
 DESTINOS = [
-    ("Inicio", ft.Icons.HOME_OUTLINED, ft.Icons.HOME_ROUNDED),
-    ("Lancamentos", ft.Icons.RECEIPT_LONG_OUTLINED, ft.Icons.RECEIPT_LONG_ROUNDED),
+    ("Início", ft.Icons.HOME_OUTLINED, ft.Icons.HOME_ROUNDED),
+    ("Lançamentos", ft.Icons.RECEIPT_LONG_OUTLINED, ft.Icons.RECEIPT_LONG_ROUNDED),
+    ("Gráficos", ft.Icons.DONUT_LARGE_OUTLINED, ft.Icons.DONUT_LARGE_ROUNDED),
+    ("Cofrinhos", ft.Icons.SAVINGS_OUTLINED, ft.Icons.SAVINGS_ROUNDED),
     ("Contas", ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED, ft.Icons.ACCOUNT_BALANCE_WALLET_ROUNDED),
     ("Categorias", ft.Icons.SELL_OUTLINED, ft.Icons.SELL_ROUNDED),
 ]
@@ -25,6 +28,7 @@ MODOS = {"claro": ft.ThemeMode.LIGHT, "escuro": ft.ThemeMode.DARK}
 
 def main(page: ft.Page):
     page.title = "Oinc"
+    page.fonts = FONTES
     page.theme = tema_claro()
     page.dark_theme = tema_escuro()
     page.theme_mode = MODOS.get(preferencias.ler().get("tema"), ft.ThemeMode.SYSTEM)
@@ -34,15 +38,32 @@ def main(page: ft.Page):
     telas = [
         TelaInicio(page, con),
         TelaMovimentacoes(page, con),
+        TelaEmBreve(
+            "Gráficos",
+            "Aqui vão aparecer a evolução dos seus gastos mês a mês, comparações entre categorias e a previsão do saldo.",
+        ),
+        TelaEmBreve(
+            "Cofrinhos",
+            "Crie metas como uma viagem ou uma reserva de emergência e acompanhe quanto falta para chegar lá.",
+            "mascote_feliz.svg",
+        ),
         TelaContas(page, con),
         TelaCategorias(page, con),
     ]
-    area = ft.Container(expand=True, padding=ft.Padding.symmetric(horizontal=20, vertical=16))
+    troca = ft.AnimatedSwitcher(
+        ft.Container(),
+        transition=ft.AnimatedSwitcherTransition.FADE,
+        duration=220,
+        reverse_duration=120,
+        switch_in_curve=ft.AnimationCurve.EASE_OUT,
+        expand=True,
+    )
+    area = ft.Container(troca, expand=True, padding=ft.Padding.only(left=20, right=24, top=18, bottom=16))
 
     def mostrar(indice: int) -> None:
         tela = telas[indice]
         tela.recarregar()
-        area.content = tela
+        troca.content = ft.Container(tela, expand=True, key=str(indice))
         page.update()
 
     def escuro() -> bool:

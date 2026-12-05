@@ -12,7 +12,7 @@ class RepositorioContas(Repositorio[Conta]):
         if not conta.nome:
             raise ErroValidacao("Informe o nome da conta")
         if conta.tipo not in TIPOS_CONTA:
-            raise ErroValidacao("Tipo de conta invalido")
+            raise ErroValidacao("Tipo de conta inválido")
 
     def excluir(self, id: str) -> None:
         usada = self.con.execute(
@@ -20,5 +20,5 @@ class RepositorioContas(Repositorio[Conta]):
             (id, id),
         ).fetchone()
         if usada:
-            raise ErroValidacao("Essa conta tem movimentacoes. Exclua ou mova as movimentacoes antes.")
+            raise ErroValidacao("Essa conta tem lançamentos. Exclua ou mova os lançamentos antes.")
         super().excluir(id)

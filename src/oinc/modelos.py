@@ -4,16 +4,16 @@ from oinc.util import novo_id
 
 TIPOS_CONTA = {
     "corrente": "Conta corrente",
-    "poupanca": "Poupanca",
+    "poupanca": "Poupança",
     "dinheiro": "Dinheiro",
-    "cartao": "Cartao de credito",
+    "cartao": "Cartão de crédito",
     "investimento": "Investimento",
 }
 
 TIPOS_MOVIMENTACAO = {
     "despesa": "Despesa",
     "receita": "Receita",
-    "transferencia": "Transferencia",
+    "transferencia": "Transferência",
 }
 
 
@@ -31,6 +31,7 @@ class Categoria:
     tipo: str = "despesa"
     pai_id: str | None = None
     cor: str = "#A8A0A6"
+    icone: str = "sell_rounded"
     id: str = field(default_factory=novo_id)
 
 

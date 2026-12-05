@@ -19,6 +19,7 @@ class GastoCategoria:
     categoria_id: str
     nome: str
     cor: str
+    icone: str
     total: int
 
 
@@ -66,14 +67,50 @@ def gastos_por_categoria(con: sqlite3.Connection, ano: int, mes: int) -> list[Ga
         SELECT COALESCE(pai.id, cat.id) AS id,
                COALESCE(pai.nome, cat.nome) AS nome,
                COALESCE(pai.cor, cat.cor) AS cor,
+               COALESCE(pai.icone, cat.icone) AS icone,
                SUM(m.valor) AS total
         FROM movimentacao m
         JOIN categoria cat ON cat.id = m.categoria_id
         LEFT JOIN categoria pai ON pai.id = cat.pai_id
         WHERE m.excluido = 0 AND m.tipo = 'despesa' AND m.data >= ? AND m.data < ?
-        GROUP BY 1, 2, 3
+        GROUP BY 1, 2, 3, 4
         ORDER BY total DESC
         """,
         (inicio, fim),
     ).fetchall()
-    return [GastoCategoria(l["id"], l["nome"], l["cor"], l["total"]) for l in linhas]
+    return [GastoCategoria(l["id"], l["nome"], l["cor"], l["icone"], l["total"]) for l in linhas]
+
+
+def _por_dia(con: sqlite3.Connection, ano: int, mes: int, expressao: str, filtro: str) -> dict[int, int]:
+    inicio, fim = intervalo_mes(ano, mes)
+    linhas = con.execute(
+        f"""
+        SELECT CAST(substr(data, 9, 2) AS INTEGER) AS dia, SUM({expressao}) AS total
+        FROM movimentacao
+        WHERE excluido = 0 AND data >= ? AND data < ? {filtro}
+        GROUP BY dia
+        """,
+        (inicio, fim),
+    ).fetchall()
+    return {l["dia"]: l["total"] for l in linhas}
+
+
+def gastos_por_dia(con: sqlite3.Connection, ano: int, mes: int) -> dict[int, int]:
+    return _por_dia(con, ano, mes, "valor", "AND tipo = 'despesa'")
+
+
+def evolucao_saldo(con: sqlite3.Connection, ano: int, mes: int, ate_dia: int) -> list[tuple[int, int]]:
+    inicio, _ = intervalo_mes(ano, mes)
+    saldo = saldo_total(con, ate=inicio)
+    variacao = _por_dia(
+        con,
+        ano,
+        mes,
+        "CASE tipo WHEN 'receita' THEN valor WHEN 'despesa' THEN -valor ELSE 0 END",
+        "",
+    )
+    pontos = [(0, saldo)]
+    for dia in range(1, ate_dia + 1):
+        saldo += variacao.get(dia, 0)
+        pontos.append((dia, saldo))
+    return pontos

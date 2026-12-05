@@ -12,7 +12,7 @@ class RepositorioMovimentacoes(Repositorio[Movimentacao]):
     def validar(self, mov: Movimentacao) -> None:
         mov.descricao = (mov.descricao or "").strip()
         if mov.tipo not in TIPOS_MOVIMENTACAO:
-            raise ErroValidacao("Tipo de movimentacao invalido")
+            raise ErroValidacao("Tipo de lançamento inválido")
         if not isinstance(mov.valor, int) or mov.valor <= 0:
             raise ErroValidacao("O valor precisa ser maior que zero")
         if not mov.data:
@@ -33,7 +33,7 @@ class RepositorioMovimentacoes(Repositorio[Movimentacao]):
                 "SELECT tipo FROM categoria WHERE id = ? AND excluido = 0", (mov.categoria_id,)
             ).fetchone()
             if linha is None or linha["tipo"] != mov.tipo:
-                raise ErroValidacao("Categoria nao combina com o tipo da movimentacao")
+                raise ErroValidacao("Essa categoria não combina com o tipo do lançamento")
 
     def _conta_ativa(self, id: str | None) -> bool:
         if not id:
@@ -46,7 +46,7 @@ class RepositorioMovimentacoes(Repositorio[Movimentacao]):
         inicio, fim = intervalo_mes(ano, mes)
         sql = """
             SELECT m.*, c.nome AS conta_nome, d.nome AS conta_destino_nome,
-                   cat.nome AS categoria_nome, cat.cor AS categoria_cor, pai.nome AS categoria_pai_nome
+                   cat.nome AS categoria_nome, cat.cor AS categoria_cor, cat.icone AS categoria_icone, pai.nome AS categoria_pai_nome
             FROM movimentacao m
             JOIN conta c ON c.id = m.conta_id
             LEFT JOIN conta d ON d.id = m.conta_destino_id

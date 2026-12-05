@@ -3,7 +3,7 @@ import uuid
 from datetime import date, datetime, timezone
 
 MESES = [
-    "Janeiro", "Fevereiro", "Marco", "Abril", "Maio", "Junho",
+    "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
     "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
 ]
 
@@ -19,7 +19,7 @@ def agora() -> str:
 def para_centavos(texto: str) -> int:
     limpo = re.sub(r"[^\d,.\-]", "", str(texto).strip())
     if not limpo or not re.search(r"\d", limpo):
-        raise ValueError("Valor invalido")
+        raise ValueError("Valor inválido")
     negativo = limpo.startswith("-")
     limpo = limpo.lstrip("-")
     if "," in limpo:
@@ -30,11 +30,11 @@ def para_centavos(texto: str) -> int:
     else:
         inteiro, decimal = limpo.replace(".", ""), ""
     if not inteiro.isdigit() and inteiro != "":
-        raise ValueError("Valor invalido")
+        raise ValueError("Valor inválido")
     if not decimal.isdigit() and decimal != "":
-        raise ValueError("Valor invalido")
+        raise ValueError("Valor inválido")
     if len(decimal) > 2:
-        raise ValueError("Valor invalido")
+        raise ValueError("Valor inválido")
     centavos = int(inteiro or 0) * 100 + int(decimal.ljust(2, "0") or 0)
     return -centavos if negativo else centavos
 
@@ -57,7 +57,7 @@ def para_data(texto: str) -> date:
             return datetime.strptime(texto, formato).date()
         except ValueError:
             continue
-    raise ValueError("Data invalida")
+    raise ValueError("Data inválida")
 
 
 def formatar_data(valor: date | str) -> str:

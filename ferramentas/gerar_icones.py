@@ -30,6 +30,42 @@ PORCO = f"""
 <circle cx="60" cy="24" r="5.5" fill="none" stroke="{MOEDA_BORDA}" stroke-width="1.4"/>
 """
 
+CORPO = f"""
+<path d="M33 52 L38 32 L52 44 Z" fill="{ROSA_MEDIO}"/>
+<path d="M87 52 L82 32 L68 44 Z" fill="{ROSA_MEDIO}"/>
+<circle cx="60" cy="72" r="32" fill="{ROSA}"/>
+<rect x="50" y="42" width="20" height="5" rx="2.5" fill="{ROSA_ESCURO}"/>
+<circle cx="39" cy="79" r="4.5" fill="{ROSA_MEDIO}"/>
+<circle cx="81" cy="79" r="4.5" fill="{ROSA_MEDIO}"/>
+<ellipse cx="60" cy="83" rx="14" ry="10" fill="{ROSA_MEDIO}"/>
+<ellipse cx="55" cy="83" rx="3" ry="4.2" fill="{ROSA_ESCURO}"/>
+<ellipse cx="65" cy="83" rx="3" ry="4.2" fill="{ROSA_ESCURO}"/>
+"""
+
+MOEDA_CAINDO = f"""
+<path d="M55 4 v6 M60 1 v9 M65 4 v6" stroke="{RASTRO}" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
+<circle cx="60" cy="24" r="9" fill="{MOEDA}"/>
+<circle cx="60" cy="24" r="5.5" fill="none" stroke="{MOEDA_BORDA}" stroke-width="1.4"/>
+"""
+
+FELIZ = CORPO + MOEDA_CAINDO + f"""
+<path d="M41 66 q6 -7 12 0 M67 66 q6 -7 12 0" fill="none" stroke="{AMEIXA}" stroke-width="3.5" stroke-linecap="round"/>
+<path d="M52 96 q8 6 16 0" fill="none" stroke="{ROSA_ESCURO}" stroke-width="3" stroke-linecap="round"/>
+"""
+
+PREOCUPADO = CORPO + f"""
+<circle cx="47" cy="66" r="4" fill="{AMEIXA}"/>
+<circle cx="73" cy="66" r="4" fill="{AMEIXA}"/>
+<path d="M40 60 l12 -4 M80 60 l-12 -4" stroke="{AMEIXA}" stroke-width="3" stroke-linecap="round"/>
+<path d="M53 99 q7 -5 14 0" fill="none" stroke="{ROSA_ESCURO}" stroke-width="3" stroke-linecap="round"/>
+<path d="M92 46 q-6 9 0 12 q6 -3 0 -12 Z" fill="#8FC3EB"/>
+"""
+
+DORMINDO = CORPO + f"""
+<path d="M41 65 q6 6 12 0 M67 65 q6 6 12 0" fill="none" stroke="{AMEIXA}" stroke-width="3.5" stroke-linecap="round"/>
+<path d="M84 20 h10 l-10 12 h10 M98 6 h7 l-7 9 h7" fill="none" stroke="{ROSA_ESCURO}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+"""
+
 CONTORNO = f"""
 <g fill="none" stroke="{ROSA_FORTE}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
 <path d="M33 52 L38 32 L52 44"/>
@@ -76,6 +112,9 @@ ARQUIVOS = {
     "icone_escuro.svg": svg(com_fundo(AMEIXA)),
     "contorno.svg": svg(CONTORNO),
     "mascote.svg": svg(PORCO),
+    "mascote_feliz.svg": svg(FELIZ),
+    "mascote_preocupado.svg": svg(PREOCUPADO),
+    "mascote_dormindo.svg": svg(DORMINDO),
     "logo.svg": logo(ROSA_FORTE),
     "logo_escuro.svg": logo(ROSA, AMEIXA),
 }

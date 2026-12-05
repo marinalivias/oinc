@@ -1,9 +1,9 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Callable
 
 import flet as ft
 
-from oinc.telas.tema import COR_DESPESA, COR_RECEITA, RAIO
+from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import formatar_data, nome_mes, para_data, somar_meses
 
 CORES = {
@@ -15,11 +15,84 @@ CORES = {
     "#6CCBB8": "Menta",
     "#7DB4E6": "Azul",
     "#8FA6B8": "Azul acinzentado",
-    "#A89BE6": "Lilas",
+    "#A89BE6": "Lilás",
     "#C58BD9": "Roxo",
     "#C49A84": "Marrom",
     "#A8A0A6": "Cinza",
 }
+
+
+ICONES = {
+    "sell_rounded": "Etiqueta",
+    "home_rounded": "Casa",
+    "key_rounded": "Chave",
+    "receipt_rounded": "Conta",
+    "build_rounded": "Ferramenta",
+    "bolt_rounded": "Energia",
+    "water_drop_rounded": "Água",
+    "wifi_rounded": "Internet",
+    "phone_iphone_rounded": "Celular",
+    "restaurant_rounded": "Comida",
+    "shopping_cart_rounded": "Mercado",
+    "restaurant_menu_rounded": "Restaurante",
+    "delivery_dining_rounded": "Delivery",
+    "local_cafe_rounded": "Café",
+    "directions_car_rounded": "Carro",
+    "local_gas_station_rounded": "Combustível",
+    "local_taxi_rounded": "Táxi",
+    "directions_bus_rounded": "Ônibus",
+    "flight_rounded": "Viagem",
+    "favorite_rounded": "Saúde",
+    "medication_rounded": "Remédio",
+    "medical_services_rounded": "Consulta",
+    "health_and_safety_rounded": "Plano",
+    "fitness_center_rounded": "Academia",
+    "spa_rounded": "Cuidados",
+    "school_rounded": "Estudo",
+    "lightbulb_rounded": "Ideia",
+    "menu_book_rounded": "Livro",
+    "celebration_rounded": "Festa",
+    "park_rounded": "Passeio",
+    "sports_esports_rounded": "Jogos",
+    "subscriptions_rounded": "Assinatura",
+    "shopping_bag_rounded": "Compras",
+    "checkroom_rounded": "Roupas",
+    "devices_rounded": "Eletrônicos",
+    "pets_rounded": "Pets",
+    "child_care_rounded": "Filhos",
+    "card_giftcard_rounded": "Presente",
+    "work_rounded": "Trabalho",
+    "auto_awesome_rounded": "Extra",
+    "trending_up_rounded": "Rendimento",
+    "paid_rounded": "Dinheiro",
+    "savings_rounded": "Cofrinho",
+    "more_horiz_rounded": "Outros",
+}
+
+
+def icone(nome: str | None):
+    return getattr(ft.Icons, (nome or "sell_rounded").upper(), ft.Icons.SELL_ROUNDED)
+
+
+def bolinha(nome_icone: str | None, cor: str, tamanho: int = 38) -> ft.Container:
+    return ft.Container(
+        ft.Icon(icone(nome_icone), size=tamanho * 0.5, color=cor),
+        width=tamanho,
+        height=tamanho,
+        border_radius=tamanho * 0.32,
+        bgcolor=ft.Colors.with_opacity(0.2, cor),
+        alignment=ft.Alignment.CENTER,
+    )
+
+
+def data_amigavel(iso: str) -> str:
+    valor = date.fromisoformat(iso)
+    hoje = date.today()
+    if valor == hoje:
+        return "Hoje"
+    if valor == hoje - timedelta(days=1):
+        return "Ontem"
+    return formatar_data(valor)
 
 
 def avisar(page: ft.Page, texto: str, erro: bool = False) -> None:
@@ -50,7 +123,7 @@ def confirmar(page: ft.Page, titulo: str, texto: str, ao_confirmar: Callable[[],
 
 
 def titulo(texto: str) -> ft.Text:
-    return ft.Text(texto, size=24, weight=ft.FontWeight.BOLD)
+    return ft.Text(texto, size=24, font_family=FONTE_BOLD)
 
 
 def vazio(texto: str, detalhe: str = "") -> ft.Container:
@@ -58,7 +131,7 @@ def vazio(texto: str, detalhe: str = "") -> ft.Container:
         ft.Column(
             [
                 ft.Image(src="mascote.svg", width=96, height=96),
-                ft.Text(texto, size=16, weight=ft.FontWeight.W_500, text_align=ft.TextAlign.CENTER),
+                ft.Text(texto, size=16, font_family=FONTE_SEMI, text_align=ft.TextAlign.CENTER),
                 ft.Text(detalhe, color=ft.Colors.ON_SURFACE_VARIANT, text_align=ft.TextAlign.CENTER, visible=bool(detalhe)),
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -75,6 +148,7 @@ def cartao(conteudo: ft.Control, **kwargs) -> ft.Container:
         padding=16,
         border_radius=RAIO,
         bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
         **kwargs,
     )
 
@@ -87,7 +161,7 @@ def destaque(rotulo: str, valor: str, fundo: str, texto: str, icone=None) -> ft.
                     [ft.Icon(icone, size=18, color=texto), ft.Text(rotulo, color=texto)] if icone else [ft.Text(rotulo, color=texto)],
                     spacing=6,
                 ),
-                ft.Text(valor, size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.ON_SURFACE),
+                ft.Text(valor, size=22, font_family=FONTE_BOLD, color=ft.Colors.ON_SURFACE),
             ],
             spacing=4,
         ),
@@ -99,7 +173,7 @@ def destaque(rotulo: str, valor: str, fundo: str, texto: str, icone=None) -> ft.
 
 def etiqueta(texto: str, cor: str) -> ft.Container:
     return ft.Container(
-        ft.Text(texto, size=12, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500),
+        ft.Text(texto, size=12, color=ft.Colors.ON_SURFACE, font_family=FONTE_SEMI),
         bgcolor=ft.Colors.with_opacity(0.22, cor),
         border_radius=20,
         padding=ft.Padding.symmetric(horizontal=10, vertical=4),
@@ -111,12 +185,12 @@ class SeletorMes(ft.Row):
         hoje = date.today()
         self.ano, self.mes = hoje.year, hoje.month
         self.ao_mudar = ao_mudar
-        self.rotulo = ft.Text(nome_mes(self.ano, self.mes), size=16, weight=ft.FontWeight.W_500)
+        self.rotulo = ft.Text(nome_mes(self.ano, self.mes), size=16, font_family=FONTE_SEMI)
         super().__init__(
             controls=[
-                ft.IconButton(ft.Icons.CHEVRON_LEFT, tooltip="Mes anterior", on_click=lambda _: self.mover(-1)),
+                ft.IconButton(ft.Icons.CHEVRON_LEFT, tooltip="Mês anterior", on_click=lambda _: self.mover(-1)),
                 ft.Container(self.rotulo, width=170, alignment=ft.Alignment.CENTER),
-                ft.IconButton(ft.Icons.CHEVRON_RIGHT, tooltip="Proximo mes", on_click=lambda _: self.mover(1)),
+                ft.IconButton(ft.Icons.CHEVRON_RIGHT, tooltip="Próximo mês", on_click=lambda _: self.mover(1)),
             ],
             spacing=0,
         )

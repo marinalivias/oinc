@@ -3,6 +3,8 @@ from datetime import date
 
 import flet as ft
 
+from oinc.telas.tema import FONTE_SEMI
+
 from oinc.erros import ErroValidacao
 from oinc.modelos import Movimentacao
 from oinc.repositorios.categorias import RepositorioCategorias
@@ -14,11 +16,13 @@ from oinc.telas.componentes import (
     CampoData,
     SeletorMes,
     avisar,
+    bolinha,
     confirmar,
+    data_amigavel,
     titulo,
     vazio,
 )
-from oinc.util import formatar, formatar_data, para_centavos
+from oinc.util import formatar, para_centavos
 
 TODAS = "todas"
 
@@ -37,7 +41,7 @@ class FormularioMovimentacao:
             segments=[
                 ft.Segment("despesa", label=ft.Text("Despesa")),
                 ft.Segment("receita", label=ft.Text("Receita")),
-                ft.Segment("transferencia", label=ft.Text("Transferencia")),
+                ft.Segment("transferencia", label=ft.Text("Transferência")),
             ],
             selected=[tipo],
             on_change=self.mudar_tipo,
@@ -50,7 +54,7 @@ class FormularioMovimentacao:
             autofocus=True,
         )
         self.data = CampoData(page, date.fromisoformat(mov.data) if mov else None)
-        self.descricao = ft.TextField(label="Descricao", value=mov.descricao if mov else "", expand=True)
+        self.descricao = ft.TextField(label="Descrição", value=mov.descricao if mov else "", expand=True)
         opcoes_conta = [ft.DropdownOption(key=c.id, text=c.nome) for c in self.contas]
         self.conta = ft.Dropdown(
             label="Conta",
@@ -72,7 +76,7 @@ class FormularioMovimentacao:
 
         self.dialogo = ft.AlertDialog(
             modal=True,
-            title=ft.Text("Editar lancamento" if mov else "Novo lancamento"),
+            title=ft.Text("Editar lançamento" if mov else "Novo lançamento"),
             content=ft.Container(
                 ft.Column(
                     [
@@ -130,13 +134,13 @@ class FormularioMovimentacao:
         try:
             valor = para_centavos(self.valor.value)
         except ValueError:
-            self.valor.error = "Valor invalido"
+            self.valor.error = "Valor inválido"
             self.dialogo.update()
             return
         try:
             data = self.data.data_iso()
         except ValueError:
-            self.data.error = "Data invalida"
+            self.data.error = "Data inválida"
             self.dialogo.update()
             return
 
@@ -178,8 +182,8 @@ class TelaMovimentacoes(ft.Column):
         self.controls = [
             ft.Row(
                 [
-                    titulo("Lancamentos"),
-                    ft.FilledButton("Nova", icon=ft.Icons.ADD, on_click=lambda _: self.abrir_formulario()),
+                    titulo("Lançamentos"),
+                    ft.FilledButton("Novo", icon=ft.Icons.ADD, on_click=lambda _: self.abrir_formulario()),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
@@ -198,23 +202,23 @@ class TelaMovimentacoes(ft.Column):
         def executar():
             self.repo.excluir(id)
             self.recarregar()
-            avisar(self._page, "Lancamento excluido")
+            avisar(self._page, "Lançamento excluído")
 
-        confirmar(self._page, "Excluir lancamento", "Deseja excluir esse lancamento?", executar)
+        confirmar(self._page, "Excluir lançamento", "Deseja excluir esse lançamento?", executar)
 
     def item(self, m: dict) -> ft.ListTile:
         conta_filtrada = self.filtro_conta.value if self.filtro_conta.value != TODAS else None
         if m["tipo"] == "transferencia":
             cor = ft.Colors.OUTLINE
-            icone = ft.Icons.SWAP_HORIZ
-            categoria = "Transferencia"
+            nome_icone = "swap_horiz_rounded"
+            categoria = "Transferência"
             contas = f"{m['conta_nome']} para {m['conta_destino_nome']}"
             entrada = conta_filtrada == m["conta_destino_id"]
             valor = formatar(m["valor"] if entrada else -m["valor"]) if conta_filtrada else formatar(m["valor"])
             cor_valor = None if not conta_filtrada else (COR_RECEITA if entrada else COR_DESPESA)
         else:
             cor = m["categoria_cor"]
-            icone = ft.Icons.ARROW_UPWARD if m["tipo"] == "receita" else ft.Icons.ARROW_DOWNWARD
+            nome_icone = m["categoria_icone"]
             categoria = m["categoria_nome"]
             if m["categoria_pai_nome"]:
                 categoria = f"{m['categoria_pai_nome']} / {categoria}"
@@ -234,19 +238,12 @@ class TelaMovimentacoes(ft.Column):
             id=m["id"],
         )
         return ft.ListTile(
-            leading=ft.Container(
-                ft.Icon(icone, size=18, color=cor),
-                width=38,
-                height=38,
-                border_radius=12,
-                bgcolor=ft.Colors.with_opacity(0.18, cor),
-                alignment=ft.Alignment.CENTER,
-            ),
+            leading=bolinha(nome_icone, cor),
             title=ft.Text(m["descricao"] or categoria),
-            subtitle=ft.Text(f"{formatar_data(m['data'])}   {categoria}   {contas}"),
+            subtitle=ft.Text(f"{data_amigavel(m['data'])}, {categoria}, {contas}"),
             trailing=ft.Row(
                 [
-                    ft.Text(valor, size=15, weight=ft.FontWeight.W_500, color=cor_valor),
+                    ft.Text(valor, size=15, font_family=FONTE_SEMI, color=cor_valor),
                     ft.PopupMenuButton(
                         items=[
                             ft.PopupMenuItem(content="Editar", icon=ft.Icons.EDIT, on_click=lambda _: self.abrir_formulario(mov)),
@@ -272,8 +269,8 @@ class TelaMovimentacoes(ft.Column):
         receitas = sum(m["valor"] for m in movs if m["tipo"] == "receita")
         despesas = sum(m["valor"] for m in movs if m["tipo"] == "despesa")
         self.totais.value = (
-            f"{len(movs)} lancamentos   Receitas {formatar(receitas)}   Despesas {formatar(despesas)}"
+            f"{len(movs)} lançamentos   Receitas {formatar(receitas)}   Despesas {formatar(despesas)}"
         )
         self.lista.controls = [self.item(m) for m in movs] or [
-            vazio("Nenhum lancamento neste mes", "Use o botao Nova para registrar um gasto ou uma entrada.")
+            vazio("Nenhum lançamento neste mês", "Use o botão Novo para registrar um gasto ou uma entrada.")
         ]

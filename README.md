@@ -2,16 +2,22 @@
 
 # Oinc
 
-Aplicativo de organizacao financeira pessoal feito em Python com Flet.
+Aplicativo de organização financeira pessoal feito em Python com Flet.
 
-Os dados ficam num banco SQLite no proprio computador. Nao tem login, servidor nem integracao com banco: os gastos sao registrados manualmente e todos os calculos sao feitos localmente.
+Os dados ficam num banco SQLite no próprio computador. Não tem login, servidor nem integração com banco: os gastos são registrados manualmente e todos os cálculos são feitos localmente.
 
-## O que ja tem
+## O que já tem
 
-- Contas (corrente, poupanca, dinheiro, cartao de credito, investimento) com saldo inicial
-- Categorias e subcategorias de receitas e despesas, ja com uma lista padrao
-- Registro de receitas, despesas e transferencias entre contas
-- Tela inicial com saldo atual, entradas e saidas do mes, gastos por categoria, saldo por conta e ultimos lancamentos
+- Contas (corrente, poupança, dinheiro, cartão de crédito, investimento) com saldo inicial
+- Categorias e subcategorias de receitas e despesas, com cor e ícone, já com uma lista padrão
+- Registro de receitas, despesas e transferências entre contas
+- Tela inicial com:
+  - saldo atual e gráfico da evolução no mês
+  - porquinho que reage ao mês (feliz, preocupado ou dormindo)
+  - quanto entrou, quanto saiu e quanto ainda dá para gastar por dia
+  - gastos por categoria e por dia
+  - dicas comparando com o mês anterior
+  - últimos lançamentos
 - Modo claro e escuro
 
 ## Como rodar
@@ -42,23 +48,25 @@ O banco fica em `~/.local/share/oinc/oinc.db`. Para usar outro arquivo, defina `
 
 ```
 src/oinc/
-  assets/         icones, logo e mascote
-  db/             conexao, migracoes e dados iniciais
-  repositorios/   leitura e gravacao no banco
-  servicos/       calculos (saldo, resumo do mes)
+  assets/         ícones, logo, mascotes e fonte
+  db/             conexão, migrações e dados iniciais
+  repositorios/   leitura e gravação no banco
+  servicos/       cálculos (saldo, resumo do mês, dicas)
   telas/          interface em Flet
-ferramentas/      script que gera os icones
+ferramentas/      script que gera os ícones
 tests/
 ```
 
 Mais detalhes em [docs/arquitetura.md](docs/arquitetura.md) e na [identidade visual](docs/identidade.md).
 
-## Proximos passos
+## Próximos passos
 
-1. Recorrencias, parcelamentos e fatura de cartao
-2. Graficos de evolucao e orcamento por categoria
+1. Recorrências, parcelamentos e fatura de cartão
+2. Tela de gráficos e orçamento por categoria
 3. Cofrinhos com meta e prazo
 4. Planejamentos futuros
-5. Previsao de saldo e simulacao de cenarios
-6. Importacao de extrato (CSV e OFX) e backup
-7. Versao Android e sincronizacao com o desktop
+5. Previsão de saldo e simulação de cenários
+6. Importação de extrato (CSV e OFX) e backup
+7. Versão Android e sincronização com o desktop
+
+A fonte usada é a [Nunito](https://fonts.google.com/specimen/Nunito), sob a licença SIL Open Font License (`src/oinc/assets/fonts/OFL.txt`).

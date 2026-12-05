@@ -45,6 +45,9 @@ MIGRACOES = [
     CREATE INDEX idx_movimentacao_conta ON movimentacao (conta_id);
     CREATE INDEX idx_movimentacao_categoria ON movimentacao (categoria_id);
     """,
+    """
+    ALTER TABLE categoria ADD COLUMN icone TEXT NOT NULL DEFAULT 'sell_rounded';
+    """,
 ]
 
 

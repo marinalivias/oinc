@@ -14,12 +14,12 @@ def preparar(con):
     banco = contas.salvar(Conta(nome="Banco", saldo_inicial=100000))
     carteira = contas.listar()[0] if contas.listar()[0].nome == "Carteira" else contas.listar()[1]
     movs = RepositorioMovimentacoes(con)
-    movs.salvar(Movimentacao("receita", 500000, "2026-12-05", banco.id, categoria_id=id_categoria(con, "Salario")))
+    movs.salvar(Movimentacao("receita", 500000, "2026-12-05", banco.id, categoria_id=id_categoria(con, "Salário")))
     movs.salvar(Movimentacao("despesa", 30000, "2026-12-06", banco.id, categoria_id=id_categoria(con, "Mercado")))
     movs.salvar(Movimentacao("despesa", 5000, "2026-12-07", banco.id, categoria_id=id_categoria(con, "Delivery")))
     movs.salvar(Movimentacao("despesa", 150000, "2026-12-10", banco.id, categoria_id=id_categoria(con, "Aluguel")))
     movs.salvar(Movimentacao("transferencia", 20000, "2026-12-08", banco.id, conta_destino_id=carteira.id))
-    movs.salvar(Movimentacao("despesa", 2000, "2026-11-20", carteira.id, categoria_id=id_categoria(con, "Farmacia")))
+    movs.salvar(Movimentacao("despesa", 2000, "2026-11-20", carteira.id, categoria_id=id_categoria(con, "Farmácia")))
     return banco, carteira
 
 
@@ -53,7 +53,7 @@ def test_resumo_mes_ignora_transferencia(con):
 def test_gastos_agrupados_pela_categoria_pai(con):
     preparar(con)
     gastos = {g.nome: g.total for g in gastos_por_categoria(con, 2026, 12)}
-    assert gastos == {"Moradia": 150000, "Alimentacao": 35000}
+    assert gastos == {"Moradia": 150000, "Alimentação": 35000}
 
 
 def test_excluida_nao_conta(con):

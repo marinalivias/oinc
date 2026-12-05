@@ -2,10 +2,12 @@ import sqlite3
 
 import flet as ft
 
+from oinc.telas.tema import FONTE_SEMI
+
 from oinc.erros import ErroValidacao
 from oinc.modelos import Categoria
 from oinc.repositorios.categorias import RepositorioCategorias
-from oinc.telas.componentes import CORES, avisar, confirmar, titulo
+from oinc.telas.componentes import CORES, ICONES, avisar, bolinha, confirmar, icone, titulo
 
 NENHUMA = "nenhuma"
 
@@ -56,6 +58,19 @@ class TelaCategorias(ft.Column):
             cor_inicial = self.repo.obter(pai_id).cor
         opcoes_cor = dict(CORES)
         opcoes_cor.setdefault(cor_inicial, cor_inicial)
+        icone_inicial = categoria.icone if categoria else "sell_rounded"
+        if pai_id and not categoria:
+            icone_inicial = self.repo.obter(pai_id).icone
+        simbolo = ft.Dropdown(
+            label="Ícone",
+            options=[
+                ft.DropdownOption(key=chave, text=rotulo, leading_icon=ft.Icon(icone(chave)))
+                for chave, rotulo in ICONES.items()
+            ],
+            value=icone_inicial if icone_inicial in ICONES else "sell_rounded",
+            menu_height=320,
+            expand=True,
+        )
         cor = ft.Dropdown(
             label="Cor",
             options=[
@@ -76,6 +91,7 @@ class TelaCategorias(ft.Column):
                 tipo=tipo,
                 pai_id=None if pai.value == NENHUMA else pai.value,
                 cor=cor.value,
+                icone=simbolo.value,
             )
             if categoria:
                 nova.id = categoria.id
@@ -92,7 +108,7 @@ class TelaCategorias(ft.Column):
                 modal=True,
                 title=ft.Text("Editar categoria" if categoria else "Nova categoria"),
                 content=ft.Container(
-                    ft.Column([nome, ft.Row([pai]), ft.Row([cor])], tight=True, spacing=14), width=400
+                    ft.Column([nome, ft.Row([pai]), ft.Row([simbolo, cor])], tight=True, spacing=14), width=460
                 ),
                 actions=[
                     ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()),
@@ -113,7 +129,7 @@ class TelaCategorias(ft.Column):
         confirmar(
             self._page,
             "Excluir categoria",
-            f"Deseja excluir a categoria {categoria.nome}? As movimentacoes antigas continuam com ela.",
+            f"Deseja excluir a categoria {categoria.nome}? Os lançamentos antigos continuam com ela.",
             executar,
         )
 
@@ -132,8 +148,8 @@ class TelaCategorias(ft.Column):
                 ),
             )
         return ft.ListTile(
-            leading=ft.Icon(ft.Icons.CIRCLE, color=categoria.cor, size=14 if filha else 20),
-            title=ft.Text(categoria.nome, weight=None if filha else ft.FontWeight.W_500),
+            leading=bolinha(categoria.icone, categoria.cor, 30 if filha else 38),
+            title=ft.Text(categoria.nome, font_family=None if filha else FONTE_SEMI),
             content_padding=ft.Padding.only(left=48 if filha else 16, right=8),
             dense=filha,
             trailing=ft.PopupMenuButton(items=acoes),

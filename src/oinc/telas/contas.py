@@ -2,6 +2,8 @@ import sqlite3
 
 import flet as ft
 
+from oinc.telas.tema import FONTE_SEMI
+
 from oinc.erros import ErroValidacao
 from oinc.modelos import TIPOS_CONTA, Conta
 from oinc.repositorios.contas import RepositorioContas
@@ -34,8 +36,8 @@ class TelaContas(ft.Column):
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
             ft.Text(
-                "Saldo inicial e o valor que a conta tinha quando voce comecou a usar o app. "
-                "Em cartao de credito, informe a fatura em aberto como valor negativo.",
+                "Saldo inicial é o valor que a conta tinha quando você começou a usar o app. "
+                "Em cartão de crédito, informe a fatura em aberto como valor negativo.",
                 color=ft.Colors.ON_SURFACE_VARIANT,
             ),
             self.lista,
@@ -59,7 +61,7 @@ class TelaContas(ft.Column):
             try:
                 valor = para_centavos(saldo.value)
             except ValueError:
-                saldo.error = "Valor invalido"
+                saldo.error = "Valor inválido"
                 dialogo.update()
                 return
             nova = Conta(nome=nome.value, tipo=tipo.value, saldo_inicial=valor)
@@ -104,7 +106,7 @@ class TelaContas(ft.Column):
             subtitle=ft.Text(f"{TIPOS_CONTA[conta.tipo]}   Saldo inicial {formatar(conta.saldo_inicial)}"),
             trailing=ft.Row(
                 [
-                    ft.Text(formatar(saldo), size=15, weight=ft.FontWeight.W_500, color=COR_DESPESA if saldo < 0 else None),
+                    ft.Text(formatar(saldo), size=15, font_family=FONTE_SEMI, color=COR_DESPESA if saldo < 0 else None),
                     ft.PopupMenuButton(
                         items=[
                             ft.PopupMenuItem(content="Editar", icon=ft.Icons.EDIT, on_click=lambda _: self.abrir_formulario(conta)),
@@ -120,5 +122,5 @@ class TelaContas(ft.Column):
     def recarregar(self) -> None:
         saldos = saldos_por_conta(self.con)
         self.lista.controls = [self.item(c, saldos.get(c.id, 0)) for c in self.repo.listar()] or [
-            vazio("Nenhuma conta cadastrada", "Crie uma conta para comecar a registrar.")
+            vazio("Nenhuma conta cadastrada", "Crie uma conta para começar a registrar.")
         ]

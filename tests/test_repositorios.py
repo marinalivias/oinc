@@ -113,4 +113,4 @@ def test_listar_mes(con):
     repo.salvar(Movimentacao("despesa", 400, "2027-01-01", conta.id, categoria_id=mercado))
     linhas = repo.listar_mes(2026, 12)
     assert [l["valor"] for l in linhas] == [300, 200]
-    assert linhas[0]["categoria_pai_nome"] == "Alimentacao"
+    assert linhas[0]["categoria_pai_nome"] == "Alimentação"
