@@ -9,6 +9,7 @@ from oinc.erros import ErroValidacao
 from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
+from oinc.servicos.cartao import divida
 from oinc.servicos.painel import dicas, humor, pode_gastar_por_dia
 from oinc.servicos.saldo import evolucao_saldo, gastos_por_categoria, gastos_por_dia, resumo_mes
 from oinc.telas.componentes import SeletorMes, avisar, bolinha, cartao, data_amigavel, vazio
@@ -219,6 +220,7 @@ class TelaInicio(ft.Column):
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     ),
                     ft.Text(formatar(atual), size=32, font_family=FONTE_BLACK),
+                    self.aviso_cartao(),
                     ft.Container(grafico, height=110),
                     ft.Row(
                         [
@@ -238,6 +240,18 @@ class TelaInicio(ft.Column):
             border_radius=RAIO + 4,
             padding=ft.Padding.only(left=18, right=18, top=16, bottom=12),
             col={"md": 8},
+        )
+
+    def aviso_cartao(self) -> ft.Control:
+        total = sum(max(divida(self.con, c), 0) for c in RepositorioContas(self.con).cartoes())
+        return ft.Row(
+            [
+                ft.Icon(ft.Icons.CREDIT_CARD_ROUNDED, size=16, color=ft.Colors.ON_PRIMARY_CONTAINER),
+                ft.Text(f"{formatar(total)} de cartão para pagar", size=12, color=ft.Colors.ON_PRIMARY_CONTAINER),
+                ft.TextButton("Ver fatura", on_click=lambda _: self.ir_para and self.ir_para("Cartões")),
+            ],
+            spacing=6,
+            visible=total > 0,
         )
 
     def cartao_humor(self, ano: int, mes: int, resumo) -> ft.Container:

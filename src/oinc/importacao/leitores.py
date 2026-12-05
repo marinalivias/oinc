@@ -24,6 +24,7 @@ class Transacao:
     valor: int
     origem_id: str
     detalhe: str = ""
+    fatura: str = ""
 
 
 def texto_pdf(caminho: Path) -> str:
@@ -42,6 +43,8 @@ def centavos(texto: str) -> int:
 
 
 def identificar(texto: str) -> str | None:
+    if "Período vigente" in texto and "TRANSAÇÕES" in texto:
+        return "nubank_cartao"
     if "nubank" in texto.lower() or "Movimentações" in texto and "Total de entradas" in texto:
         return "nubank"
     if "DETALHE DOS MOVIMENTOS" in texto and "ID da operação" in texto:
@@ -138,9 +141,84 @@ def ler_mercadopago(texto: str) -> list[Transacao]:
     ]
 
 
+FATURA_VENC = re.compile(r"Data de vencimento:\s*(\d{2}) ([A-Z]{3}) (\d{4})")
+FATURA_PERIODO = re.compile(r"Período vigente:\s*(\d{2}) ([A-Z]{3}) a (\d{2}) ([A-Z]{3})")
+FATURA_LIMITE = re.compile(r"Limite total do cartão de crédito:\s*R\$\s*([\d.]+,\d{2})")
+FATURA_LINHA = re.compile(r"^\s+(\d{2}) ([A-Z]{3})\s{2,}(.*?)\s{2,}([−-]?R\$\s*[\d.]+,\d{2})\s*$")
+FATURA_PARCELA = re.compile(r"\s*-\s*Parcela (\d+)/(\d+)$")
+
+
+def _somar_meses(ano: int, mes: int, quantidade: int) -> tuple[int, int]:
+    total = ano * 12 + (mes - 1) + quantidade
+    return total // 12, total % 12 + 1
+
+
+@dataclass
+class InfoFatura:
+    vencimento: date
+    dia_fechamento: int
+    dia_vencimento: int
+    limite: int | None
+
+
+def info_fatura(texto: str) -> InfoFatura | None:
+    venc = FATURA_VENC.search(texto)
+    periodo = FATURA_PERIODO.search(texto)
+    if not venc or not periodo:
+        return None
+    limite = FATURA_LIMITE.search(texto)
+    vencimento = date(int(venc.group(3)), MESES_ABREV[venc.group(2)], int(venc.group(1)))
+    return InfoFatura(vencimento, int(periodo.group(3)), vencimento.day, centavos(limite.group(1)) if limite else None)
+
+
+def ler_fatura_nubank(texto: str) -> list[Transacao]:
+    info = info_fatura(texto)
+    if info is None:
+        return []
+    corpo = texto.split("TRANSAÇÕES", 1)[-1]
+    transacoes = []
+    for linha in corpo.splitlines():
+        m = FATURA_LINHA.match(linha)
+        if not m:
+            continue
+        dia, mes_txt, descricao, valor_txt = m.groups()
+        descricao = re.sub(r"^••••\s*\d{4}\s+", "", descricao.strip())
+        if descricao.startswith("Pagamento em"):
+            continue
+        mes = MESES_ABREV[mes_txt]
+        ano = info.vencimento.year - (1 if mes > info.vencimento.month else 0)
+        negativo = valor_txt.startswith(("−", "-"))
+        valor = centavos(valor_txt.lstrip("−-").replace("R$", "").strip())
+        parcela = FATURA_PARCELA.search(descricao)
+        numero = total = None
+        if parcela:
+            numero, total = int(parcela.group(1)), int(parcela.group(2))
+            descricao = descricao[: parcela.start()].strip()
+        quando = date(ano, mes, int(dia))
+        base = None
+        if total:
+            a1, m1 = _somar_meses(info.vencimento.year, info.vencimento.month, -(numero - 1))
+            base = f"nucc|{descricao.lower()}|{total}|{a1}-{m1:02d}"
+        origem = f"{base}|{numero}" if base else hashlib.sha1(f"nucc|{quando}|{descricao}|{valor}|{negativo}".encode()).hexdigest()[:20]
+        transacoes.append(
+            Transacao(
+                "nubank_cartao",
+                quando,
+                descricao,
+                valor if negativo else -valor,
+                origem,
+                f"{numero}/{total}" if total else "",
+                f"{info.vencimento.year}-{info.vencimento.month:02d}",
+            )
+        )
+    return transacoes
+
+
 def ler_arquivo(caminho: Path) -> tuple[str | None, list[Transacao]]:
     texto = texto_pdf(caminho)
     banco = identificar(texto)
+    if banco == "nubank_cartao":
+        return banco, ler_fatura_nubank(texto)
     if banco == "nubank":
         return banco, ler_nubank(texto)
     if banco == "mercadopago":

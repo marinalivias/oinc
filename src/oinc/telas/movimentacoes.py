@@ -111,6 +111,7 @@ class FormularioMovimentacao:
         )
         self.parcelas = ft.TextField(
             label="Parcelas",
+            tooltip="Compra parcelada no cartão, carnê, boleto ou combinada no Pix: cria uma parcela por mês",
             value=str(parcelas),
             keyboard_type=ft.KeyboardType.NUMBER,
             input_filter=ft.NumbersOnlyInputFilter(),
@@ -183,7 +184,7 @@ class FormularioMovimentacao:
         self.linha_categoria.visible = tipo != "transferencia"
         self.linha_metodo.visible = tipo != "transferencia"
         self.conta.label = "Da conta" if tipo == "transferencia" else "Conta"
-        self.parcelas.visible = tipo == "despesa" and self.mov is None and self.metodo.value == "credito"
+        self.parcelas.visible = tipo == "despesa" and self.mov is None
 
     def mudar_tipo(self, _):
         tipo = self.tipo_atual()
@@ -192,6 +193,9 @@ class FormularioMovimentacao:
         self.dialogo.update()
 
     def mudar_metodo(self, _):
+        cartoes = [c for c in self.contas if c.tipo == "cartao"]
+        if self.metodo.value == "credito" and cartoes and self.conta.value not in {c.id for c in cartoes}:
+            self.conta.value = cartoes[0].id
         self.ajustar_campos(self.tipo_atual())
         self.dialogo.update()
 

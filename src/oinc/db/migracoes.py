@@ -109,6 +109,15 @@ MIGRACOES = [
     CREATE INDEX idx_movimentacao_origem ON movimentacao (origem_id);
     CREATE INDEX idx_cofrinho_movimento_origem ON cofrinho_movimento (origem_id);
     """,
+    """
+    ALTER TABLE conta ADD COLUMN dia_fechamento INTEGER;
+    ALTER TABLE conta ADD COLUMN dia_vencimento INTEGER;
+    ALTER TABLE conta ADD COLUMN limite INTEGER;
+    """,
+    """
+    ALTER TABLE movimentacao ADD COLUMN fatura TEXT;
+    CREATE INDEX idx_movimentacao_fatura ON movimentacao (conta_id, fatura);
+    """,
 ]
 
 

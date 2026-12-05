@@ -143,3 +143,57 @@ def test_liga_fixa_pelo_valor_exato(con):
     itens = importador.preparar(transacoes)
     loja = next(i for i in itens if i.transacao.valor == -8000)
     assert loja.fixa_id == fixa.id and loja.categoria_id == compras and not loja.revisar
+
+
+FATURA = """
+Olá, Fulana.
+Data de vencimento: 09 FEV 2026
+Período vigente: 02 JAN a 02 FEV
+Limite total do cartão de crédito: R$ 2.000,00
+TRANSAÇÕES             DE 02 JAN A 02 FEV
+                   Fulana de Tal                                                                     R$ 344,00
+                    28 DEZ         •••• 1234    Loja Teste - Parcela 2/3                                 R$ 100,00
+                    10 JAN         •••• 1234    Mp *Cafeteria Boa                                         R$ 30,00
+                    11 JAN             Estorno de "Mp *Cafeteria Boa"                                    −R$ 30,00
+                    15 JAN         •••• 1234    Servico Online                                            R$ 240,00
+                    15 JAN             IOF de "Servico Online"                                            R$ 4,00
+                   Pagamentos                                                                        -R$ 50,00
+                    05 JAN             Pagamento em 05 JAN                                               −R$ 50,00
+"""
+
+
+def test_le_fatura_nubank():
+    from oinc.importacao.leitores import info_fatura, ler_fatura_nubank
+
+    assert identificar(FATURA) == "nubank_cartao"
+    info = info_fatura(FATURA)
+    assert (info.dia_fechamento, info.dia_vencimento, info.limite) == (2, 9, 200000)
+    transacoes = ler_fatura_nubank(FATURA)
+    assert [(t.data, t.descricao, t.valor, t.detalhe) for t in transacoes] == [
+        (date(2025, 12, 28), "Loja Teste", -10000, "2/3"),
+        (date(2026, 1, 10), "Mp *Cafeteria Boa", -3000, ""),
+        (date(2026, 1, 11), 'Estorno de "Mp *Cafeteria Boa"', 3000, ""),
+        (date(2026, 1, 15), "Servico Online", -24000, ""),
+        (date(2026, 1, 15), 'IOF de "Servico Online"', -400, ""),
+    ]
+    assert transacoes[0].origem_id == "nucc|loja teste|3|2026-01|2"
+
+
+def test_importa_fatura_com_parcela_futura(con):
+    from oinc.importacao.leitores import ler_fatura_nubank
+    from oinc.servicos.cartao import fatura
+
+    cartao = RepositorioContas(con).salvar(Conta("Cartão", "cartao", dia_fechamento=2, dia_vencimento=9))
+    importador = Importador(con, {"nubank_cartao": cartao.id})
+    itens = importador.preparar(ler_fatura_nubank(FATURA))
+    assert sum(1 for i in itens if i.prevista) == 1
+    importador.aplicar(itens)
+    movs = RepositorioMovimentacoes(con).listar()
+    assert {m.descricao for m in movs} >= {"Loja Teste", "Cafeteria Boa", "Estorno de Cafeteria Boa", "IOF de Servico Online"}
+    assert fatura(con, cartao, 2026, 2).total == 34400
+    assert fatura(con, cartao, 2026, 3).total == 10000
+    iof = next(m for m in movs if m.descricao == "IOF de Servico Online")
+    servico = next(m for m in movs if m.descricao == "Servico Online")
+    assert iof.categoria_id == servico.categoria_id
+    novamente = importador.preparar(ler_fatura_nubank(FATURA))
+    assert {i.acao for i in novamente} <= {"duplicado", "atualizar"}

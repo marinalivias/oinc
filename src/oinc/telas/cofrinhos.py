@@ -7,7 +7,7 @@ from oinc.erros import ErroValidacao
 from oinc.modelos import Cofrinho
 from oinc.repositorios.cofrinhos import RepositorioCofrinhos
 from oinc.repositorios.contas import RepositorioContas
-from oinc.telas.componentes import CORES, ICONES, CampoData, avisar, bolinha, confirmar, icone, titulo, vazio
+from oinc.telas.componentes import CORES, ICONES, CampoData, avisar, informar, bolinha, confirmar, icone, titulo, vazio
 from oinc.telas.tema import FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar, para_centavos, para_data
 
@@ -152,7 +152,7 @@ class TelaCofrinhos(ft.Column):
                 return
             self._page.pop_dialog()
             if sinal > 0 and self.repo.guardado(c.id) >= c.meta:
-                avisar(self._page, f"Meta de {c.nome} batida! O porquinho está orgulhoso.")
+                informar(self._page, "Meta batida!", f"Você completou o cofrinho {c.nome}. O porquinho está orgulhoso.", ft.Icons.CELEBRATION_ROUNDED)
             self.atualizar()
 
         dialogo = ft.AlertDialog(

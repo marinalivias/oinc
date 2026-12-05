@@ -41,6 +41,7 @@ ICONES = {
     "car_crash_rounded": "Seguro do carro",
     "description_rounded": "Documento",
     "credit_card_rounded": "Cartão",
+    "undo_rounded": "Estorno",
     "laptop_rounded": "Computador",
     "family_restroom_rounded": "Família",
     "people_rounded": "Pessoas",
@@ -101,11 +102,31 @@ def data_amigavel(iso: str) -> str:
     return formatar_data(valor)
 
 
-def avisar(page: ft.Page, texto: str, erro: bool = False) -> None:
+def avisar(page: ft.Page, texto: str, erro: bool = False, titulo_aviso: str | None = None) -> None:
+    if not erro:
+        page.show_dialog(ft.SnackBar(ft.Text(texto)))
+        return
     page.show_dialog(
-        ft.SnackBar(
-            ft.Text(texto),
-            bgcolor=ft.Colors.ERROR_CONTAINER if erro else None,
+        ft.AlertDialog(
+            modal=True,
+            icon=ft.Icon(ft.Icons.ERROR_OUTLINE_ROUNDED, color=ft.Colors.ERROR, size=36),
+            title=ft.Text(titulo_aviso or "Não deu para continuar", text_align=ft.TextAlign.CENTER),
+            content=ft.Text(texto, text_align=ft.TextAlign.CENTER),
+            actions=[ft.FilledButton("Entendi", on_click=lambda _: page.pop_dialog())],
+            actions_alignment=ft.MainAxisAlignment.CENTER,
+        )
+    )
+
+
+def informar(page: ft.Page, titulo_aviso: str, texto: str, icone_aviso=ft.Icons.INFO_OUTLINE_ROUNDED) -> None:
+    page.show_dialog(
+        ft.AlertDialog(
+            modal=True,
+            icon=ft.Icon(icone_aviso, color=ft.Colors.PRIMARY, size=36),
+            title=ft.Text(titulo_aviso, text_align=ft.TextAlign.CENTER),
+            content=ft.Text(texto, text_align=ft.TextAlign.CENTER),
+            actions=[ft.FilledButton("Ok", on_click=lambda _: page.pop_dialog())],
+            actions_alignment=ft.MainAxisAlignment.CENTER,
         )
     )
 

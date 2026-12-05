@@ -48,6 +48,7 @@ CATEGORIAS = [
     ("receita", "Salário", "#7CC79A", "work_rounded", []),
     ("receita", "Renda extra", "#EBC860", "auto_awesome_rounded", []),
     ("receita", "Rendimentos", "#6CCBB8", "trending_up_rounded", []),
+    ("receita", "Estornos", "#8FA6B8", "undo_rounded", []),
     ("receita", "Outras receitas", "#A8A0A6", "paid_rounded", []),
 ]
 

@@ -1,0 +1,20 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Oinc",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "oinc.main",
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "Oinc no navegador",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "oinc.main",
+            "cwd": "${workspaceFolder}",
+            "env": {"OINC_WEB": "1"}
+        }
+    ]
+}

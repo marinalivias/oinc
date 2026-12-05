@@ -54,8 +54,13 @@ def saldos_por_conta(con: sqlite3.Connection, ate: str | None = None) -> dict[st
     return {l["id"]: l["saldo"] for l in con.execute(sql, parametros).fetchall()}
 
 
+def contas_cartao(con: sqlite3.Connection) -> set[str]:
+    return {l[0] for l in con.execute("SELECT id FROM conta WHERE tipo = 'cartao'").fetchall()}
+
+
 def saldo_total(con: sqlite3.Connection, ate: str | None = None) -> int:
-    return sum(saldos_por_conta(con, ate).values())
+    cartoes = contas_cartao(con)
+    return sum(v for k, v in saldos_por_conta(con, ate).items() if k not in cartoes)
 
 
 def resumo_mes(con: sqlite3.Connection, ano: int, mes: int) -> ResumoMes:
@@ -121,11 +126,18 @@ def gastos_por_dia(con: sqlite3.Connection, ano: int, mes: int) -> dict[int, int
 def evolucao_saldo(con: sqlite3.Connection, ano: int, mes: int, ate_dia: int) -> list[tuple[int, int]]:
     inicio, _ = intervalo_mes(ano, mes)
     saldo = saldo_total(con, ate=inicio)
+    cartoes = "(SELECT id FROM conta WHERE tipo = 'cartao')"
     variacao = _por_dia(
         con,
         ano,
         mes,
-        "CASE tipo WHEN 'receita' THEN valor WHEN 'despesa' THEN -valor ELSE 0 END",
+        f"""CASE
+            WHEN conta_id IN {cartoes} AND tipo = 'transferencia' AND conta_destino_id NOT IN {cartoes} THEN valor
+            WHEN conta_id IN {cartoes} THEN 0
+            WHEN tipo = 'receita' THEN valor
+            WHEN tipo = 'despesa' THEN -valor
+            WHEN tipo = 'transferencia' AND conta_destino_id IN {cartoes} THEN -valor
+            ELSE 0 END""",
         "",
     )
     cofrinho = {

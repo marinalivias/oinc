@@ -30,6 +30,9 @@ class Conta:
     nome: str
     tipo: str = "corrente"
     saldo_inicial: int = 0
+    dia_fechamento: int | None = None
+    dia_vencimento: int | None = None
+    limite: int | None = None
     id: str = field(default_factory=novo_id)
 
 
@@ -59,6 +62,7 @@ class Movimentacao:
     parcela_total: int | None = None
     fixa_id: str | None = None
     origem_id: str | None = None
+    fatura: str | None = None
     id: str = field(default_factory=novo_id)
 
 

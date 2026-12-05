@@ -13,6 +13,15 @@ class RepositorioContas(Repositorio[Conta]):
             raise ErroValidacao("Informe o nome da conta")
         if conta.tipo not in TIPOS_CONTA:
             raise ErroValidacao("Tipo de conta inválido")
+        if conta.tipo == "cartao":
+            for dia in (conta.dia_fechamento, conta.dia_vencimento):
+                if not dia or not 1 <= int(dia) <= 31:
+                    raise ErroValidacao("Informe o dia de fechamento e o dia de vencimento do cartão (de 1 a 31)")
+        else:
+            conta.dia_fechamento = conta.dia_vencimento = conta.limite = None
+
+    def cartoes(self) -> list[Conta]:
+        return [c for c in self.listar() if c.tipo == "cartao"]
 
     def excluir(self, id: str) -> None:
         usada = self.con.execute(

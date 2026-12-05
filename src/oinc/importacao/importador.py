@@ -1,5 +1,7 @@
+import calendar
 import re
 import sqlite3
+import uuid
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -8,9 +10,11 @@ from oinc.importacao.leitores import Transacao
 from oinc.modelos import Cofrinho, Movimentacao, MovimentoCofrinho
 from oinc.repositorios.categorias import RepositorioCategorias
 from oinc.repositorios.cofrinhos import RepositorioCofrinhos, RepositorioMovimentosCofrinho
+from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
+from oinc.servicos.cartao import datas_fatura
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
-from oinc.util import MESES
+from oinc.util import MESES, somar_meses
 
 REGRAS = [
     (("ifood", "99 food", "food ltda", "rappi", "delivery"), "Delivery"),
@@ -23,6 +27,8 @@ REGRAS = [
     (("spotify", "netflix", "prime video", "disney", "youtube", "deezer", "hbo", "max "), "Assinaturas"),
     (("riachuelo", "renner", "c&a", "cea ", "sapato", "calcado", "calçado", "shein", "zara"), "Roupas"),
     (("amazon", "mercado livre", "mercadolivre", "shopee", "magalu", "aliexpress"), "Compras"),
+    (("claude", "anthropic", "openai", "chatgpt", "google one", "icloud", "apple.com"), "Assinaturas"),
+    (("shopee",), "Compras"),
     (("restaurante", "pastel", "subway", "sanduich", "lanche", "burger", "pizza", "cafe", "café"), "Restaurante"),
     (("panificadora", "padaria", "supermercado", "mercado", "atacad", "assai", "assaí", "hortifruti", "acougue", "açougue"), "Mercado"),
     (("faculdade", "universidade", "mensalidade", "escola"), "Faculdade"),
@@ -61,7 +67,11 @@ class Item:
     cofrinho: str | None = None
     metodo: str | None = None
     fixa_id: str | None = None
+    parcela_numero: int | None = None
+    parcela_total: int | None = None
+    grupo: str | None = None
     revisar: bool = False
+    prevista: bool = False
     par: "Item | None" = field(default=None, repr=False)
 
     @property
@@ -78,6 +88,9 @@ def limpar(transacao: Transacao) -> str:
                 break
     if transacao.descricao == "Pagamento de fatura":
         return "Fatura do cartão"
+    if transacao.banco == "nubank_cartao":
+        texto = re.sub(r'^(Estorno de|Crédito de|IOF de) "(.*)"$', lambda m: f"{m.group(1)} {limpar_nome(m.group(2))}", transacao.descricao)
+        return texto if texto != transacao.descricao else limpar_nome(transacao.descricao)
     base = re.sub(r"\bDL\*|\bMp\*", "", base, flags=re.IGNORECASE)
     base = re.sub(r"^\d{5,}\s+", "", base.strip())
     base = SUFIXOS_EMPRESA.sub("", base)
@@ -90,7 +103,17 @@ def limpar(transacao: Transacao) -> str:
     return base[:60]
 
 
+def limpar_nome(nome: str) -> str:
+    nome = re.sub(r"^(Mp|Pg|Pag|Ec|Dl)\s*\*\s*", "", nome, flags=re.IGNORECASE)
+    nome = " ".join(nome.replace("*", " ").split())
+    if nome.isupper() or nome.islower():
+        nome = " ".join(p.capitalize() if len(p) > 2 else p.lower() for p in nome.split())
+    return nome[:60]
+
+
 def metodo_de(transacao: Transacao) -> str | None:
+    if transacao.banco == "nubank_cartao":
+        return "credito"
     texto = transacao.descricao.lower()
     if "pix" in texto:
         return "pix"
@@ -149,7 +172,17 @@ class Importador:
             conta_id = self.contas[t.banco]
             texto = t.descricao.lower()
             reserva = re.match(r"dinheiro (reservado|retirado) (.+)", t.descricao, re.IGNORECASE)
-            if reserva:
+            if t.descricao == "Pagamento de fatura" and "nubank_cartao" in self.contas:
+                itens.append(
+                    Item(
+                        t,
+                        "transferencia",
+                        "Pagamento da fatura do cartão",
+                        conta_id,
+                        conta_destino_id=self.contas["nubank_cartao"],
+                    )
+                )
+            elif reserva:
                 itens.append(Item(t, "cofrinho", reserva.group(2).strip(), conta_id, cofrinho=reserva.group(2).strip()))
             elif texto.strip().endswith("rendimentos") or texto == "rendimentos":
                 rendimentos.setdefault((t.banco, t.data.strftime("%Y-%m")), []).append(t)
@@ -157,9 +190,17 @@ class Importador:
                 tipo = "receita" if t.valor > 0 else "despesa"
                 descricao = limpar(t)
                 categoria, revisar = self.classificar(descricao, t, tipo)
-                itens.append(
-                    Item(t, tipo, descricao, conta_id, categoria_id=categoria, metodo=metodo_de(t), revisar=revisar)
-                )
+                item = Item(t, tipo, descricao, conta_id, categoria_id=categoria, metodo=metodo_de(t), revisar=revisar)
+                if t.banco == "nubank_cartao" and "/" in t.detalhe:
+                    numero, total = map(int, t.detalhe.split("/"))
+                    item.parcela_numero, item.parcela_total = numero, total
+                    item.grupo = t.origem_id.rsplit("|", 1)[0]
+                    item.descricao = descricao
+                    itens += self.parcelas_futuras(item)
+                if tipo == "receita" and t.banco == "nubank_cartao":
+                    item.categoria_id = self.categoria("Estornos", "receita") or item.categoria_id
+                    item.revisar = False
+                itens.append(item)
         for (banco, mes), lista in rendimentos.items():
             ano, numero = map(int, mes.split("-"))
             total = sum(x.valor for x in lista)
@@ -176,18 +217,70 @@ class Importador:
                     categoria_id=self.categoria("Rendimentos", "receita"),
                 )
             )
+        unicos: dict[str, Item] = {}
+        for item in itens:
+            atual = unicos.get(item.transacao.origem_id)
+            if atual is None or (atual.prevista and not item.prevista):
+                unicos[item.transacao.origem_id] = item
+        itens = list(unicos.values())
+        self.herdar_categoria_iof(itens)
         self.parear_transferencias(itens)
         self.ligar_fixas(itens)
         for item in itens:
             if self.ja_importada(item.transacao.origem_id):
+                if item.grupo and not item.prevista:
+                    item.acao = "atualizar"
+                    continue
                 item.acao = "duplicado"
                 if item.par and item.par.acao == "par":
                     item.par.acao = "duplicado"
         return sorted(itens, key=lambda i: (i.transacao.data, i.transacao.origem_id))
 
+    def parcelas_futuras(self, item: Item) -> list[Item]:
+        futuras = []
+        t = item.transacao
+        cartao = RepositorioContas(self.con).obter(item.conta_id)
+        ano1, mes1 = map(int, item.grupo.rsplit("|", 1)[1].split("-"))
+        for numero in range(item.parcela_numero + 1, item.parcela_total + 1):
+            if cartao and cartao.dia_fechamento:
+                inicio, _, _ = datas_fatura(cartao, *somar_meses(ano1, mes1, numero - 1))
+                ano, mes, dia = inicio.year, inicio.month, inicio.day
+            else:
+                ano, mes = somar_meses(t.data.year, t.data.month, numero - item.parcela_numero)
+                dia = min(t.data.day, calendar.monthrange(ano, mes)[1])
+            fa, fm = somar_meses(ano1, mes1, numero - 1)
+            futura = Transacao(
+                t.banco, date(ano, mes, dia), t.descricao, t.valor, f"{item.grupo}|{numero}", f"{numero}/{item.parcela_total}", f"{fa}-{fm:02d}"
+            )
+            futuras.append(
+                Item(
+                    futura,
+                    item.acao,
+                    item.descricao,
+                    item.conta_id,
+                    categoria_id=item.categoria_id,
+                    metodo="credito",
+                    parcela_numero=numero,
+                    parcela_total=item.parcela_total,
+                    grupo=item.grupo,
+                    revisar=False,
+                    prevista=True,
+                )
+            )
+        return futuras
+
+    def herdar_categoria_iof(self, itens: list[Item]) -> None:
+        por_nome = {i.descricao: i for i in itens if i.transacao.banco == "nubank_cartao" and i.acao == "despesa"}
+        for i in itens:
+            if i.descricao.startswith("IOF de "):
+                original = por_nome.get(i.descricao[7:])
+                if original and original.categoria_id:
+                    i.categoria_id = original.categoria_id
+                    i.revisar = False
+
     def parear_transferencias(self, itens: list[Item]) -> None:
-        saidas = [i for i in itens if i.acao == "despesa"]
-        entradas = [i for i in itens if i.acao == "receita"]
+        saidas = [i for i in itens if i.acao == "despesa" and i.transacao.banco != "nubank_cartao"]
+        entradas = [i for i in itens if i.acao == "receita" and i.transacao.banco != "nubank_cartao"]
         for saida in saidas:
             for entrada in entradas:
                 if (
@@ -236,6 +329,13 @@ class Importador:
         existentes = {c.nome.lower(): c for c in cofrinhos.listar()}
         for item in itens:
             t = item.transacao
+            if item.acao == "atualizar":
+                with self.con:
+                    self.con.execute(
+                        "UPDATE movimentacao SET valor = ?, data = ?, fatura = ? WHERE origem_id = ? AND excluido = 0",
+                        (item.valor, t.data.isoformat(), t.fatura or None, t.origem_id),
+                    )
+                continue
             if item.acao in ("duplicado", "par", "ignorar"):
                 contagem["ignorados"] += item.acao != "par"
                 continue
@@ -266,6 +366,10 @@ class Importador:
                 metodo=None if item.acao == "transferencia" else item.metodo,
                 fixa_id=item.fixa_id,
                 origem_id=f"{t.origem_id}+{item.par.transacao.origem_id}" if item.par else t.origem_id,
+                grupo_id=str(uuid.uuid5(uuid.NAMESPACE_URL, item.grupo)) if item.grupo else None,
+                parcela_numero=item.parcela_numero,
+                parcela_total=item.parcela_total,
+                fatura=t.fatura or None,
             )
             try:
                 self.movs.salvar(mov)

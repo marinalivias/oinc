@@ -5,6 +5,7 @@ import flet as ft
 
 from oinc import preferencias
 from oinc.db.conexao import conectar
+from oinc.telas.cartoes import TelaCartoes
 from oinc.telas.categorias import TelaCategorias
 from oinc.telas.cofrinhos import TelaCofrinhos
 from oinc.telas.contas import TelaContas
@@ -19,6 +20,7 @@ ASSETS = str(Path(__file__).resolve().parent / "assets")
 DESTINOS = [
     ("Início", ft.Icons.HOME_OUTLINED, ft.Icons.HOME_ROUNDED),
     ("Lançamentos", ft.Icons.RECEIPT_LONG_OUTLINED, ft.Icons.RECEIPT_LONG_ROUNDED),
+    ("Cartões", ft.Icons.CREDIT_CARD_OUTLINED, ft.Icons.CREDIT_CARD_ROUNDED),
     ("Planejamento", ft.Icons.EVENT_NOTE_OUTLINED, ft.Icons.EVENT_NOTE_ROUNDED),
     ("Gráficos", ft.Icons.DONUT_LARGE_OUTLINED, ft.Icons.DONUT_LARGE_ROUNDED),
     ("Cofrinhos", ft.Icons.SAVINGS_OUTLINED, ft.Icons.SAVINGS_ROUNDED),
@@ -59,6 +61,7 @@ def main(page: ft.Page):
     telas = [
         inicio,
         TelaMovimentacoes(page, con),
+        TelaCartoes(page, con),
         TelaPlanejamento(page, con),
         TelaGraficos(page, con, abrir_mes),
         TelaCofrinhos(page, con),

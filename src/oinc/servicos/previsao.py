@@ -3,6 +3,8 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from oinc.repositorios.cofrinhos import RepositorioCofrinhos
+from oinc.repositorios.contas import RepositorioContas
+from oinc.servicos.cartao import divida
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
 from oinc.servicos.saldo import resumo_mes, saldo_total
 from oinc.util import MESES, intervalo_mes, somar_meses
@@ -175,6 +177,9 @@ def projetar(
             )
             partes["Parcelas e agendados"] = agendado_d
             partes["Gastos do dia a dia"] = max(base.variaveis - feitas_var, 0)
+            partes["Faturas do cartão"] = sum(
+                max(divida(con, c, hoje), 0) for c in RepositorioContas(con).cartoes()
+            )
             reserva = max(reserva - ja.guardado, 0)
         else:
             agendado_r, agendado_d = _agendado(con, inicio, fim)
@@ -189,7 +194,8 @@ def projetar(
             partes["Simulação"] = extra_saida - extra_entrada
         entradas = partes["Entradas previstas"] + extra_entrada
         saidas = (
-            partes["Contas fixas a pagar"]
+            partes.get("Faturas do cartão", 0)
+            + partes["Contas fixas a pagar"]
             + partes["Parcelas e agendados"]
             + partes["Gastos do dia a dia"]
             + reserva
