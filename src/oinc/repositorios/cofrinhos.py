@@ -1,8 +1,11 @@
 from datetime import date
 
 from oinc.erros import ErroValidacao
-from oinc.modelos import Cofrinho, MovimentoCofrinho
+from oinc.modelos import Cofrinho, Movimentacao, MovimentoCofrinho
 from oinc.repositorios.base import Repositorio
+from oinc.repositorios.categorias import RepositorioCategorias
+from oinc.repositorios.contas import RepositorioContas
+from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 
 
 class RepositorioCofrinhos(Repositorio[Cofrinho]):
@@ -49,6 +52,42 @@ class RepositorioCofrinhos(Repositorio[Cofrinho]):
         return RepositorioMovimentosCofrinho(self.con).salvar(
             MovimentoCofrinho(cofrinho_id=cofrinho_id, conta_id=conta_id, valor=valor, data=data)
         )
+
+    def atualizar_saldo(self, cofrinho_id: str, saldo_real: int, conta_id: str, data: str, rendimento: bool = True) -> int:
+        diferenca = saldo_real - self.guardado(cofrinho_id)
+        if diferenca == 0:
+            return 0
+        cofrinho = self.obter(cofrinho_id)
+        RepositorioMovimentosCofrinho(self.con).salvar(
+            MovimentoCofrinho(cofrinho_id=cofrinho_id, conta_id=conta_id, valor=diferenca, data=data)
+        )
+        if rendimento:
+            categorias = {(c.nome, c.tipo): c.id for c in RepositorioCategorias(self.con).listar()}
+            tipo = "receita" if diferenca > 0 else "despesa"
+            categoria = categorias.get(("Rendimentos", "receita")) if diferenca > 0 else categorias.get(("Outros gastos", "despesa"))
+            RepositorioMovimentacoes(self.con).salvar(
+                Movimentacao(
+                    tipo=tipo,
+                    valor=abs(diferenca),
+                    data=data,
+                    conta_id=conta_id,
+                    descricao=f"{'Rendimento' if diferenca > 0 else 'Ajuste'} da caixinha {cofrinho.nome}",
+                    categoria_id=categoria,
+                )
+            )
+        else:
+            contas = RepositorioContas(self.con)
+            conta = contas.obter(conta_id)
+            conta.saldo_inicial += diferenca
+            contas.salvar(conta)
+        return diferenca
+
+    def conta_usual(self, cofrinho_id: str) -> str | None:
+        linha = self.con.execute(
+            "SELECT conta_id FROM cofrinho_movimento WHERE excluido = 0 AND cofrinho_id = ? ORDER BY data DESC LIMIT 1",
+            (cofrinho_id,),
+        ).fetchone()
+        return linha["conta_id"] if linha else None
 
     def excluir(self, id: str) -> None:
         if self.guardado(id) > 0:

@@ -18,7 +18,8 @@ Os dados ficam num banco SQLite no próprio computador. Não tem login, servidor
 - **Gráficos:**
   - o ano mês a mês, médias de renda e gastos, gastos por categoria e por forma de pagamento
   - histórico de todos os meses
-- **Cofrinhos:** metas com prazo, quanto guardar por mês e o dinheiro guardado separado do saldo
+- **Importar extrato:** lê o PDF do extrato do Nubank e do Mercado Pago, reconhece transferências entre as suas contas, caixinhas e contas fixas, e não duplica se importar de novo
+- **Cofrinhos:** metas com prazo, quanto guardar por mês, o dinheiro guardado separado do saldo e atualização do saldo com o rendimento
 - **Tela inicial:**
   - saldo e evolução no mês
   - porquinho que reage ao mês
@@ -69,7 +70,7 @@ Mais detalhes em [docs/arquitetura.md](docs/arquitetura.md) e na [identidade vis
 ## Próximos passos
 
 1. Fatura do cartão de crédito com data de fechamento
-2. Importação de extrato (CSV e OFX) e backup
+2. Importar a fatura do cartão de crédito e backup
 3. Versão Android e sincronização com o desktop
 
 A fonte usada é a [Nunito](https://fonts.google.com/specimen/Nunito), sob a licença SIL Open Font License (`src/oinc/assets/fonts/OFL.txt`).

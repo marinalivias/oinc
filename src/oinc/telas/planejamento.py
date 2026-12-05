@@ -382,7 +382,17 @@ class TelaPlanejamento(ft.Column):
 
         def linha(f: ContaFixa):
             categoria = categorias.get(f.categoria_id)
-            detalhe = [f"Dia {f.dia}", categoria.nome if categoria else "", METODOS.get(f.metodo or "", "")]
+            hoje = date.today()
+            numero = f.parcela(hoje.year, hoje.month)
+            detalhe = [
+                "Sem dia certo" if f.dia_flexivel else f"Dia {f.dia}",
+                f"Parcela {numero} de {f.parcela_total}" if numero else "",
+                "Valor varia" if f.valor_variavel else "",
+                categoria.nome if categoria else "",
+                METODOS.get(f.metodo or "", ""),
+            ]
+            if numero and numero > f.parcela_total:
+                detalhe.append("Terminou")
             if not f.ativa:
                 detalhe.append("Pausada")
             return ft.Container(
@@ -397,7 +407,7 @@ class TelaPlanejamento(ft.Column):
                             spacing=0,
                             expand=True,
                         ),
-                        ft.Text(formatar(f.valor), font_family=FONTE_BOLD),
+                        ft.Text(formatar(self.fixas_repo.valor_estimado(f)), font_family=FONTE_BOLD),
                         ft.PopupMenuButton(
                             items=[
                                 ft.PopupMenuItem(content="Editar", icon=ft.Icons.EDIT, on_click=lambda _: self.formulario_fixa(f)),
@@ -443,6 +453,29 @@ class TelaPlanejamento(ft.Column):
         descricao = ft.TextField(label="Nome", value=fixa.descricao if fixa else "", autofocus=True, expand=True)
         valor = ft.TextField(label="Valor", prefix=ft.Text("R$ "), value=formatar(fixa.valor).removeprefix("R$ ") if fixa else "", expand=True)
         dia = ft.TextField(label="Dia de vencimento", value=str(fixa.dia) if fixa else "10", input_filter=ft.NumbersOnlyInputFilter(), width=160)
+        sem_dia = ft.Checkbox(label="Não tem dia certo", value=bool(fixa.dia_flexivel) if fixa else False)
+        variavel = ft.Checkbox(label="O valor muda um pouco todo mês", value=bool(fixa.valor_variavel) if fixa else False)
+        hoje = date.today()
+        parcelado = ft.Checkbox(label="É parcelado (tem fim)", value=bool(fixa and fixa.parcela_total))
+        atual = ft.TextField(
+            label="Parcela deste mês",
+            value=str(fixa.parcela(hoje.year, hoje.month)) if fixa and fixa.parcela_total else "1",
+            input_filter=ft.NumbersOnlyInputFilter(),
+            expand=True,
+        )
+        total = ft.TextField(
+            label="Total de parcelas",
+            value=str(fixa.parcela_total) if fixa and fixa.parcela_total else "",
+            input_filter=ft.NumbersOnlyInputFilter(),
+            expand=True,
+        )
+        linha_parcelas = ft.Row([atual, total], visible=parcelado.value)
+
+        def mudar_parcelado(_):
+            linha_parcelas.visible = parcelado.value
+            dialogo.update()
+
+        parcelado.on_change = mudar_parcelado
         opcoes = []
         for pai, filhas in arvore:
             opcoes.append(ft.DropdownOption(key=pai.id, text=pai.nome))
@@ -468,14 +501,28 @@ class TelaPlanejamento(ft.Column):
                 valor.error = "Valor inválido"
                 dialogo.update()
                 return
+            parcela_total = inicio = None
+            if parcelado.value:
+                try:
+                    numero, parcela_total = int(atual.value), int(total.value)
+                except ValueError:
+                    total.error = "Informe as parcelas"
+                    dialogo.update()
+                    return
+                inicio_ano, inicio_mes = somar_meses(hoje.year, hoje.month, -(numero - 1))
+                inicio = f"{inicio_ano:04d}-{inicio_mes:02d}"
             nova = ContaFixa(
                 descricao=descricao.value,
                 valor=centavos,
-                dia=int(dia.value or 0),
+                dia=int(dia.value or 1) if not sem_dia.value else int(dia.value or 1),
                 categoria_id=categoria.value,
                 conta_id=conta.value,
                 metodo=None if metodo.value == SEM_METODO else metodo.value,
                 ativa=fixa.ativa if fixa else 1,
+                parcela_total=parcela_total,
+                inicio=inicio,
+                dia_flexivel=1 if sem_dia.value else 0,
+                valor_variavel=1 if variavel.value else 0,
             )
             if fixa:
                 nova.id = fixa.id
@@ -492,7 +539,15 @@ class TelaPlanejamento(ft.Column):
             title=ft.Text("Editar conta fixa" if fixa else "Nova conta fixa"),
             content=ft.Container(
                 ft.Column(
-                    [ft.Row([descricao]), ft.Row([valor, dia]), ft.Row([categoria]), ft.Row([conta, metodo])],
+                    [
+                        ft.Row([descricao]),
+                        ft.Row([valor, dia]),
+                        ft.Row([sem_dia, variavel], wrap=True),
+                        parcelado,
+                        linha_parcelas,
+                        ft.Row([categoria]),
+                        ft.Row([conta, metodo]),
+                    ],
                     tight=True,
                     spacing=14,
                 ),

@@ -108,8 +108,10 @@ class TelaCofrinhos(ft.Column):
                         [
                             ft.FilledButton("Guardar", icon=ft.Icons.ADD_ROUNDED, on_click=lambda _: self.movimentar(c, 1)),
                             ft.OutlinedButton("Tirar", icon=ft.Icons.REMOVE_ROUNDED, on_click=lambda _: self.movimentar(c, -1), disabled=guardado <= 0),
+                            ft.TextButton("Atualizar saldo", icon=ft.Icons.TRENDING_UP_ROUNDED, on_click=lambda _: self.atualizar_saldo(c)),
                         ],
                         spacing=8,
+                        wrap=True,
                     ),
                 ],
                 spacing=10,
@@ -160,6 +162,60 @@ class TelaCofrinhos(ft.Column):
             actions=[
                 ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()),
                 ft.FilledButton("Confirmar", on_click=salvar),
+            ],
+        )
+        self._page.show_dialog(dialogo)
+
+    def atualizar_saldo(self, c: Cofrinho) -> None:
+        contas = RepositorioContas(self.con).listar()
+        if not contas:
+            avisar(self._page, "Cadastre uma conta primeiro", erro=True)
+            return
+        guardado = self.repo.guardado(c.id)
+        valor = ft.TextField(
+            label="Quanto tem na caixinha agora?",
+            prefix=ft.Text("R$ "),
+            value=formatar(guardado).removeprefix("R$ "),
+            autofocus=True,
+            expand=True,
+        )
+        data = CampoData(self._page, expand=True)
+        conta = ft.Dropdown(
+            label="Caixinha de qual conta",
+            options=[ft.DropdownOption(key=x.id, text=x.nome) for x in contas],
+            value=self.repo.conta_usual(c.id) or contas[0].id,
+            expand=True,
+            visible=len(contas) > 1,
+        )
+        rendeu = ft.Checkbox(label="A diferença é rendimento (entra como entrada do mês)", value=True)
+        explicacao = ft.Text(
+            f"Hoje o app conta {formatar(guardado)} aqui. Se a caixinha rendeu, informe o saldo que aparece no banco: "
+            "a diferença vira uma entrada de rendimento. Desmarque se for só um acerto de um valor que já existia antes de usar o app.",
+            size=12,
+            color=ft.Colors.ON_SURFACE_VARIANT,
+        )
+
+        def salvar(_):
+            try:
+                centavos = para_centavos(valor.value)
+                dia = data.data_iso()
+            except ValueError:
+                valor.error = "Valor inválido"
+                dialogo.update()
+                return
+            diferenca = self.repo.atualizar_saldo(c.id, centavos, conta.value, dia, bool(rendeu.value))
+            self._page.pop_dialog()
+            if diferenca:
+                avisar(self._page, f"{c.nome}: {formatar(diferenca, sinal=True)}" + (" de rendimento" if rendeu.value and diferenca > 0 else ""))
+            self.atualizar()
+
+        dialogo = ft.AlertDialog(
+            modal=True,
+            title=ft.Text(f"Atualizar {c.nome}"),
+            content=ft.Container(ft.Column([explicacao, ft.Row([valor, data]), ft.Row([conta]), rendeu], tight=True, spacing=14), width=480),
+            actions=[
+                ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()),
+                ft.FilledButton("Salvar", on_click=salvar),
             ],
         )
         self._page.show_dialog(dialogo)

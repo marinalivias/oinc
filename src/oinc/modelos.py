@@ -58,6 +58,7 @@ class Movimentacao:
     parcela_numero: int | None = None
     parcela_total: int | None = None
     fixa_id: str | None = None
+    origem_id: str | None = None
     id: str = field(default_factory=novo_id)
 
 
@@ -70,7 +71,21 @@ class ContaFixa:
     conta_id: str
     metodo: str | None = None
     ativa: int = 1
+    parcela_total: int | None = None
+    inicio: str | None = None
+    dia_flexivel: int = 0
+    valor_variavel: int = 0
     id: str = field(default_factory=novo_id)
+
+    def parcela(self, ano: int, mes: int) -> int | None:
+        if not self.parcela_total or not self.inicio:
+            return None
+        a, m = map(int, self.inicio.split("-")[:2])
+        return (ano - a) * 12 + (mes - m) + 1
+
+    def vale_no_mes(self, ano: int, mes: int) -> bool:
+        numero = self.parcela(ano, mes)
+        return numero is None or 1 <= numero <= self.parcela_total
 
 
 @dataclass
@@ -89,4 +104,5 @@ class MovimentoCofrinho:
     conta_id: str
     valor: int
     data: str
+    origem_id: str | None = None
     id: str = field(default_factory=novo_id)

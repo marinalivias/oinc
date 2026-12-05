@@ -21,6 +21,7 @@ CATEGORIAS = [
         ("Combustível", "local_gas_station_rounded"),
         ("Aplicativo", "local_taxi_rounded"),
         ("Transporte público", "directions_bus_rounded"),
+        ("Documentos e taxas", "description_rounded"),
     ]),
     ("despesa", "Saúde", "#F29A7E", "favorite_rounded", [
         ("Farmácia", "medication_rounded"),
@@ -42,6 +43,7 @@ CATEGORIAS = [
         ("Roupas", "checkroom_rounded"),
         ("Eletrônicos", "devices_rounded"),
     ]),
+    ("despesa", "Fatura do cartão", "#8FA6B8", "credit_card_rounded", []),
     ("despesa", "Outros gastos", "#A8A0A6", "more_horiz_rounded", []),
     ("receita", "Salário", "#7CC79A", "work_rounded", []),
     ("receita", "Renda extra", "#EBC860", "auto_awesome_rounded", []),

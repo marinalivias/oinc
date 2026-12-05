@@ -171,7 +171,7 @@ def projetar(
             entradas_previstas = max(base.receitas - ja.receitas, 0) if base.meses else 0
             partes["Entradas previstas"] = entradas_previstas + agendado_r
             partes["Contas fixas a pagar"] = sum(
-                f.valor for f, pago in fixas.situacao_mes(ano, mes) if not pago
+                fixas.valor_estimado(f) for f, pago in fixas.situacao_mes(ano, mes) if not pago
             )
             partes["Parcelas e agendados"] = agendado_d
             partes["Gastos do dia a dia"] = max(base.variaveis - feitas_var, 0)
@@ -179,7 +179,7 @@ def projetar(
         else:
             agendado_r, agendado_d = _agendado(con, inicio, fim)
             partes["Entradas previstas"] = base.receitas + agendado_r
-            partes["Contas fixas a pagar"] = fixas.total_mensal()
+            partes["Contas fixas a pagar"] = fixas.total_mes(ano, mes)
             partes["Parcelas e agendados"] = agendado_d
             partes["Gastos do dia a dia"] = base.variaveis
         if reserva:

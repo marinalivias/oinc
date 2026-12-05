@@ -27,12 +27,32 @@ class RepositorioContasFixas(Repositorio[ContaFixa]):
             raise ErroValidacao("Escolha uma categoria")
         if not fixa.conta_id:
             raise ErroValidacao("Escolha uma conta")
+        if fixa.parcela_total is not None:
+            if fixa.parcela_total < 1:
+                raise ErroValidacao("O número de parcelas precisa ser maior que zero")
+            if not fixa.inicio:
+                raise ErroValidacao("Informe em que parcela você está")
 
-    def ativas(self) -> list[ContaFixa]:
-        return [f for f in self.listar() if f.ativa]
+    def ativas(self, ano: int | None = None, mes: int | None = None) -> list[ContaFixa]:
+        fixas = [f for f in self.listar() if f.ativa]
+        if ano is None:
+            return fixas
+        return [f for f in fixas if f.vale_no_mes(ano, mes)]
+
+    def valor_estimado(self, fixa: ContaFixa) -> int:
+        if not fixa.valor_variavel:
+            return fixa.valor
+        linhas = self.con.execute(
+            "SELECT valor FROM movimentacao WHERE excluido = 0 AND fixa_id = ? ORDER BY data DESC LIMIT 3",
+            (fixa.id,),
+        ).fetchall()
+        return sum(l["valor"] for l in linhas) // len(linhas) if linhas else fixa.valor
+
+    def total_mes(self, ano: int, mes: int) -> int:
+        return sum(self.valor_estimado(f) for f in self.ativas(ano, mes))
 
     def total_mensal(self) -> int:
-        return sum(f.valor for f in self.ativas())
+        return sum(self.valor_estimado(f) for f in self.ativas())
 
     def pagamento(self, fixa_id: str, ano: int, mes: int) -> str | None:
         inicio, fim = intervalo_mes(ano, mes)
@@ -43,7 +63,7 @@ class RepositorioContasFixas(Repositorio[ContaFixa]):
         return linha["id"] if linha else None
 
     def situacao_mes(self, ano: int, mes: int) -> list[tuple[ContaFixa, str | None]]:
-        return [(f, self.pagamento(f.id, ano, mes)) for f in self.ativas()]
+        return [(f, self.pagamento(f.id, ano, mes)) for f in self.ativas(ano, mes)]
 
     def pagar(self, fixa: ContaFixa, ano: int, mes: int, valor: int | None = None) -> Movimentacao:
         if self.pagamento(fixa.id, ano, mes):

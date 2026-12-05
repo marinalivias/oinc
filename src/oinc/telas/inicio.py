@@ -14,7 +14,7 @@ from oinc.servicos.saldo import evolucao_saldo, gastos_por_categoria, gastos_por
 from oinc.telas.componentes import SeletorMes, avisar, bolinha, cartao, data_amigavel, vazio
 from oinc.telas.movimentacoes import BarraRapida, FormularioMovimentacao
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
-from oinc.util import MESES, formatar
+from oinc.util import MESES, formatar, para_centavos
 
 DIAS_SEMANA = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
 
@@ -419,13 +419,47 @@ class TelaInicio(ft.Column):
             self.fixas.controls = []
             return
         pagas = sum(1 for _, pago in situacao if pago)
-        falta = sum(f.valor for f, pago in situacao if not pago)
+        falta = sum(repo.valor_estimado(f) for f, pago in situacao if not pago)
         self.fixas_resumo.value = (
             f"{pagas} de {len(situacao)} pagas" + (f", faltam {formatar(falta)}" if falta else ". Tudo pago!")
         )
 
+        def pagar_com_valor(fixa, caixa):
+            campo = ft.TextField(
+                label="Quanto foi este mês?",
+                prefix=ft.Text("R$ "),
+                value=formatar(repo.valor_estimado(fixa)).removeprefix("R$ "),
+                autofocus=True,
+            )
+
+            def confirmar_valor(_):
+                try:
+                    repo.pagar(fixa, ano, mes, para_centavos(campo.value))
+                except (ValueError, ErroValidacao) as erro:
+                    avisar(self._page, str(erro) or "Valor inválido", erro=True)
+                    return
+                self._page.pop_dialog()
+                self.atualizar()
+
+            def cancelar(_):
+                caixa.value = False
+                self._page.pop_dialog()
+                self.atualizar()
+
+            self._page.show_dialog(
+                ft.AlertDialog(
+                    modal=True,
+                    title=ft.Text(fixa.descricao),
+                    content=campo,
+                    actions=[ft.TextButton("Cancelar", on_click=cancelar), ft.FilledButton("Marcar como pago", on_click=confirmar_valor)],
+                )
+            )
+
         def marcar(fixa, pago_id):
             def acao(e):
+                if e.control.value and not pago_id and fixa.valor_variavel:
+                    pagar_com_valor(fixa, e.control)
+                    return
                 try:
                     if e.control.value and not pago_id:
                         repo.pagar(fixa, ano, mes)
@@ -437,6 +471,21 @@ class TelaInicio(ft.Column):
 
             return acao
 
+        def detalhe(fixa):
+            partes = ["Sem dia certo" if fixa.dia_flexivel else f"Vence dia {fixa.dia}"]
+            numero = fixa.parcela(ano, mes)
+            if numero:
+                partes.append(f"parcela {numero} de {fixa.parcela_total}")
+            if fixa.valor_variavel:
+                partes.append("valor médio")
+            return ", ".join(partes)
+
+        def valor_pago(fixa, pago_id):
+            if pago_id:
+                linha = self.con.execute("SELECT valor FROM movimentacao WHERE id = ?", (pago_id,)).fetchone()
+                return linha["valor"] if linha else fixa.valor
+            return repo.valor_estimado(fixa)
+
         self.fixas.controls = [
             ft.Row(
                 [
@@ -444,12 +493,12 @@ class TelaInicio(ft.Column):
                     ft.Column(
                         [
                             ft.Text(fixa.descricao, font_family=FONTE_SEMI, color=ft.Colors.ON_SURFACE_VARIANT if pago else None),
-                            ft.Text(f"Vence dia {fixa.dia}", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                            ft.Text(detalhe(fixa), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                         ],
                         spacing=0,
                         expand=True,
                     ),
-                    ft.Text(formatar(fixa.valor), font_family=FONTE_BOLD, color=ft.Colors.ON_SURFACE_VARIANT if pago else COR_DESPESA),
+                    ft.Text(formatar(valor_pago(fixa, pago)), font_family=FONTE_BOLD, color=ft.Colors.ON_SURFACE_VARIANT if pago else COR_DESPESA),
                 ],
                 height=50,
             )

@@ -99,6 +99,16 @@ MIGRACOES = [
 
     CREATE INDEX idx_cofrinho_movimento_data ON cofrinho_movimento (data);
     """,
+    """
+    ALTER TABLE movimentacao ADD COLUMN origem_id TEXT;
+    ALTER TABLE cofrinho_movimento ADD COLUMN origem_id TEXT;
+    ALTER TABLE conta_fixa ADD COLUMN parcela_total INTEGER;
+    ALTER TABLE conta_fixa ADD COLUMN inicio TEXT;
+    ALTER TABLE conta_fixa ADD COLUMN dia_flexivel INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE conta_fixa ADD COLUMN valor_variavel INTEGER NOT NULL DEFAULT 0;
+    CREATE INDEX idx_movimentacao_origem ON movimentacao (origem_id);
+    CREATE INDEX idx_cofrinho_movimento_origem ON cofrinho_movimento (origem_id);
+    """,
 ]
 
 

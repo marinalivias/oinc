@@ -142,3 +142,30 @@ def test_previsao_e_simulacao(con):
 def test_interpretar_datas(texto, data, descricao):
     r = interpretar(texto, hoje=date(2026, 12, 5))
     assert (r.data, r.descricao) == (data, descricao)
+
+
+def test_fixa_parcelada_e_variavel(con):
+    repo = RepositorioContasFixas(con)
+    pc = repo.salvar(ContaFixa("Computador", 40000, 10, cat(con, "Eletrônicos"), conta(con), parcela_total=10, inicio="2026-09"))
+    assert pc.parcela(2026, 12) == 4
+    assert [f.descricao for f, _ in repo.situacao_mes(2027, 6)] == ["Computador"]
+    assert repo.situacao_mes(2027, 7) == []
+    assert repo.situacao_mes(2026, 8) == []
+    seguro = repo.salvar(ContaFixa("Seguro", 18000, 15, cat(con, "Transporte"), conta(con), valor_variavel=1))
+    repo.pagar(seguro, 2026, 10, 17000)
+    repo.pagar(seguro, 2026, 11, 19000)
+    assert repo.valor_estimado(seguro) == 18000
+    assert repo.total_mes(2026, 12) == 40000 + 18000
+
+
+def test_atualizar_saldo_do_cofrinho(con):
+    banco = RepositorioContas(con).salvar(Conta("Banco", saldo_inicial=100000))
+    repo = RepositorioCofrinhos(con)
+    caixinha = repo.salvar(Cofrinho("Reserva", 500000))
+    repo.atualizar_saldo(caixinha.id, 30000, banco.id, "2026-12-01", rendimento=False)
+    assert repo.guardado(caixinha.id) == 30000
+    assert saldo_total(con) == 100000
+    repo.atualizar_saldo(caixinha.id, 30250, banco.id, "2026-12-31")
+    assert repo.guardado(caixinha.id) == 30250
+    assert saldo_total(con) == 100000
+    assert resumo_mes(con, 2026, 12).receitas == 250

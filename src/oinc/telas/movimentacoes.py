@@ -23,6 +23,7 @@ from oinc.telas.componentes import (
     titulo,
     vazio,
 )
+from oinc.telas.importar import importar_extratos
 from oinc.telas.tema import FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar, formatar_data, para_centavos
 
@@ -380,7 +381,13 @@ class TelaMovimentacoes(ft.Column):
             ft.Row(
                 [
                     titulo("Lançamentos"),
-                    ft.FilledButton("Novo", icon=ft.Icons.ADD, on_click=lambda _: self.abrir_formulario()),
+                    ft.Row(
+                        [
+                            ft.OutlinedButton("Importar extrato", icon=ft.Icons.UPLOAD_FILE_ROUNDED, on_click=self.importar),
+                            ft.FilledButton("Novo", icon=ft.Icons.ADD, on_click=lambda _: self.abrir_formulario()),
+                        ],
+                        spacing=8,
+                    ),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
@@ -406,6 +413,9 @@ class TelaMovimentacoes(ft.Column):
             avisar(self._page, "Cadastre uma conta primeiro", erro=True)
             return
         FormularioMovimentacao(self._page, self.con, self.atualizar, mov).abrir()
+
+    async def importar(self, _):
+        await importar_extratos(self._page, self.con, self.atualizar)
 
     def excluir(self, m: dict) -> None:
         def so_esta():
