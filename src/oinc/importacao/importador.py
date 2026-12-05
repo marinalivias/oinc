@@ -220,9 +220,12 @@ class Importador:
                     continue
                 mesma_categoria = fixa.categoria_id == item.categoria_id
                 perto = abs(item.valor - fixa.valor) <= max(fixa.valor * (0.25 if fixa.valor_variavel else 0.05), 100)
-                if mesma_categoria and perto:
+                exato = not fixa.valor_variavel and item.valor == fixa.valor and item.conta_id == fixa.conta_id
+                if (mesma_categoria and perto) or exato:
                     item.fixa_id = fixa.id
                     item.descricao = fixa.descricao
+                    item.categoria_id = fixa.categoria_id
+                    item.revisar = False
                     usados.add(chave)
                     break
 

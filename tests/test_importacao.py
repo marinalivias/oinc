@@ -134,3 +134,12 @@ def test_reimportar_nao_duplica(con):
     assert all(i.acao in ("duplicado", "par") for i in itens)
     importador.aplicar(itens)
     assert len(RepositorioMovimentacoes(con).listar()) == total
+
+
+def test_liga_fixa_pelo_valor_exato(con):
+    importador, transacoes, nu, mp = preparar(con)
+    compras = next(c.id for c in RepositorioCategorias(con).listar() if c.nome == "Eletrônicos")
+    fixa = RepositorioContasFixas(con).salvar(ContaFixa("Parcela", 8000, 15, compras, mp.id))
+    itens = importador.preparar(transacoes)
+    loja = next(i for i in itens if i.transacao.valor == -8000)
+    assert loja.fixa_id == fixa.id and loja.categoria_id == compras and not loja.revisar
