@@ -126,3 +126,19 @@ def test_previsao_e_simulacao(con):
     assert simulado[0].saldo == previsto[0].saldo
     RepositorioContasFixas(con).pagar(fixa, 2026, 12)
     assert projetar(con, 0, hoje=date(2026, 12, 15))[0].partes["Contas fixas a pagar"] == 0
+
+
+@pytest.mark.parametrize(
+    "texto, data, descricao",
+    [
+        ("25 uber ontem", date(2026, 12, 4), "Uber"),
+        ("80 mercado 12/11", date(2026, 11, 12), "Mercado"),
+        ("80 mercado 12/11/25", date(2025, 11, 12), "Mercado"),
+        ("10 pão dia 3", date(2026, 12, 3), "Pão"),
+        ("10 pão dia 20", date(2026, 11, 20), "Pão"),
+        ("4 vendinha", None, "Vendinha"),
+    ],
+)
+def test_interpretar_datas(texto, data, descricao):
+    r = interpretar(texto, hoje=date(2026, 12, 5))
+    assert (r.data, r.descricao) == (data, descricao)

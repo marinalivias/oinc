@@ -246,7 +246,7 @@ class BarraRapida(ft.Container):
         self.ao_salvar = ao_salvar
         self.repo = RepositorioMovimentacoes(con)
         self.dica = ft.Text(
-            "Escreva o valor e o que foi. Ex.: 4 vendinha, 25 uber pix, 600 notebook 6x, +1500 salário",
+            "Escreva o valor e o que foi. Ex.: 4 vendinha, 25 uber pix ontem, 80 mercado 12/11, 600 notebook 6x, +1500 salário",
             size=12,
             color=ft.Colors.ON_SURFACE_VARIANT,
         )
@@ -273,7 +273,7 @@ class BarraRapida(ft.Container):
         mov = Movimentacao(
             tipo=tipo,
             valor=rascunho.valor,
-            data=date.today().isoformat(),
+            data=(rascunho.data or date.today()).isoformat(),
             conta_id=(sugestao or {}).get("conta_id") or (contas[0].id if contas else None),
             descricao=rascunho.descricao,
             categoria_id=(sugestao or {}).get("categoria_id") if sugestao and sugestao["tipo"] == tipo else None,
@@ -286,7 +286,7 @@ class BarraRapida(ft.Container):
             rascunho, mov = self._montar()
         except ValueError:
             self.dica.value = (
-                "Escreva o valor e o que foi. Ex.: 4 vendinha, 25 uber pix, 600 notebook 6x, +1500 salário"
+                "Escreva o valor e o que foi. Ex.: 4 vendinha, 25 uber pix ontem, 80 mercado 12/11, 600 notebook 6x, +1500 salário"
             )
             self.dica.color = ft.Colors.ON_SURFACE_VARIANT
             self.dica.update()
@@ -301,6 +301,8 @@ class BarraRapida(ft.Container):
             partes.append(METODOS[mov.metodo])
         if rascunho.parcelas > 1:
             partes.append(f"em {rascunho.parcelas}x")
+        if rascunho.data:
+            partes.append(f"em {formatar_data(rascunho.data)}")
         final = "Enter para salvar" if mov.categoria_id else "Enter para escolher a categoria"
         self.dica.value = ", ".join(p for p in partes if p) + f".  {final}"
         self.dica.color = ft.Colors.PRIMARY
@@ -344,7 +346,7 @@ class BarraRapida(ft.Container):
 
     def depois(self):
         self.campo.value = ""
-        self.dica.value = "Escreva o valor e o que foi. Ex.: 4 vendinha, 25 uber pix, 600 notebook 6x, +1500 salário"
+        self.dica.value = "Escreva o valor e o que foi. Ex.: 4 vendinha, 25 uber pix ontem, 80 mercado 12/11, 600 notebook 6x, +1500 salário"
         self.dica.color = ft.Colors.ON_SURFACE_VARIANT
         self.ao_salvar()
 

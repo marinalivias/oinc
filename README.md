@@ -8,7 +8,7 @@ Os dados ficam num banco SQLite no próprio computador. Não tem login, servidor
 
 ## O que já tem
 
-- **Adição rápida:** escreva `4 vendinha`, `25 uber pix`, `600 notebook 6x` ou `+1500 salário` e aperte Enter. O app aprende a categoria, a conta e o método pelo histórico.
+- **Adição rápida:** escreva `4 vendinha`, `25 uber pix ontem`, `80 mercado 12/11`, `600 notebook 6x` ou `+1500 salário` e aperte Enter. O app aprende a categoria, a conta e o método pelo histórico.
 - **Lançamentos:** entradas, gastos e transferências, agrupados por dia, com um resumo ao lado, com método de pagamento (Pix, débito, crédito, dinheiro, boleto), compras parceladas no crédito e busca em todos os meses
 - **Contas fixas:** cadastradas uma vez, aparecem todo mês no Início para marcar como pagas
 - **Categorias:** cards com o gasto do mês, a média dos meses anteriores e um limite mensal opcional. Clicando, mostra os últimos 6 meses e os lançamentos.
