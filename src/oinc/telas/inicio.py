@@ -2,11 +2,11 @@ import sqlite3
 
 import flet as ft
 
-from financas.modelos import TIPOS_CONTA
-from financas.repositorios.contas import RepositorioContas
-from financas.servicos.saldo import gastos_por_categoria, resumo_mes, saldos_por_conta
-from financas.telas.componentes import COR_DESPESA, COR_RECEITA, SeletorMes, cartao, titulo
-from financas.util import formatar
+from oinc.modelos import TIPOS_CONTA
+from oinc.repositorios.contas import RepositorioContas
+from oinc.servicos.saldo import gastos_por_categoria, resumo_mes, saldos_por_conta
+from oinc.telas.componentes import COR_DESPESA, COR_RECEITA, SeletorMes, cartao, titulo, vazio
+from oinc.util import formatar
 
 
 class TelaInicio(ft.Column):
@@ -74,6 +74,7 @@ class TelaInicio(ft.Column):
                 subtitle=ft.Text(TIPOS_CONTA[conta.tipo]),
                 trailing=ft.Text(
                     formatar(saldos.get(conta.id, 0)),
+                    size=15,
                     weight=ft.FontWeight.W_500,
                     color=COR_DESPESA if saldos.get(conta.id, 0) < 0 else None,
                 ),
@@ -97,9 +98,9 @@ class TelaInicio(ft.Column):
                         ],
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     ),
-                    ft.ProgressBar(value=g.total / maior, color=g.cor, bar_height=8, border_radius=4),
+                    ft.ProgressBar(value=g.total / maior, color=g.cor, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, bar_height=8, border_radius=4),
                 ],
                 spacing=4,
             )
             for g in gastos
-        ] or [ft.Text("Nenhum gasto neste mes")]
+        ] or [vazio("Nenhum gasto neste mes")]

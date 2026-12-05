@@ -1,7 +1,7 @@
 import sqlite3
 import uuid
 
-from financas.util import agora
+from oinc.util import agora
 
 NAMESPACE = uuid.UUID("6f1c2d4e-8a3b-4c5d-9e7f-1a2b3c4d5e6f")
 

@@ -1,4 +1,6 @@
-# Financas
+<p align="center"><img src="src/oinc/assets/logo.svg" alt="oinc" width="260"></p>
+
+# Oinc
 
 Aplicativo de organizacao financeira pessoal feito em Python com Flet.
 
@@ -18,13 +20,13 @@ Precisa do Python 3.10 ou mais novo.
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
-.venv/bin/financas
+.venv/bin/oinc
 ```
 
 Para abrir no navegador:
 
 ```bash
-FINANCAS_WEB=1 .venv/bin/financas
+OINC_WEB=1 .venv/bin/oinc
 ```
 
 Testes:
@@ -33,20 +35,22 @@ Testes:
 .venv/bin/pytest
 ```
 
-O banco fica em `~/.local/share/financas/financas.db`. Para usar outro arquivo, defina `FINANCAS_DB`.
+O banco fica em `~/.local/share/oinc/oinc.db`. Para usar outro arquivo, defina `OINC_DB`.
 
 ## Estrutura
 
 ```
-src/financas/
+src/oinc/
+  assets/         icones, logo e mascote
   db/             conexao, migracoes e dados iniciais
   repositorios/   leitura e gravacao no banco
   servicos/       calculos (saldo, resumo do mes)
   telas/          interface em Flet
+ferramentas/      script que gera os icones
 tests/
 ```
 
-Mais detalhes em [docs/arquitetura.md](docs/arquitetura.md).
+Mais detalhes em [docs/arquitetura.md](docs/arquitetura.md) e na [identidade visual](docs/identidade.md).
 
 ## Proximos passos
 

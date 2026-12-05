@@ -1,7 +1,7 @@
 import sqlite3
 from dataclasses import dataclass
 
-from financas.util import intervalo_mes
+from oinc.util import intervalo_mes
 
 
 @dataclass

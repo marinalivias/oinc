@@ -1,8 +1,8 @@
 import re
 
-from financas.erros import ErroValidacao
-from financas.modelos import Categoria
-from financas.repositorios.base import Repositorio
+from oinc.erros import ErroValidacao
+from oinc.modelos import Categoria
+from oinc.repositorios.base import Repositorio
 
 
 class RepositorioCategorias(Repositorio[Categoria]):

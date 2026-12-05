@@ -1,6 +1,6 @@
 import pytest
 
-from financas.db.conexao import conectar
+from oinc.db.conexao import conectar
 
 
 @pytest.fixture

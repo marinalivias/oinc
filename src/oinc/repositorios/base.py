@@ -2,7 +2,7 @@ import sqlite3
 from dataclasses import asdict, fields
 from typing import Generic, TypeVar
 
-from financas.util import agora
+from oinc.util import agora
 
 T = TypeVar("T")
 

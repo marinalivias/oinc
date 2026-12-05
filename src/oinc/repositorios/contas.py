@@ -1,6 +1,6 @@
-from financas.erros import ErroValidacao
-from financas.modelos import TIPOS_CONTA, Conta
-from financas.repositorios.base import Repositorio
+from oinc.erros import ErroValidacao
+from oinc.modelos import TIPOS_CONTA, Conta
+from oinc.repositorios.base import Repositorio
 
 
 class RepositorioContas(Repositorio[Conta]):

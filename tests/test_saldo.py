@@ -1,8 +1,8 @@
-from financas.modelos import Conta, Movimentacao
-from financas.repositorios.categorias import RepositorioCategorias
-from financas.repositorios.contas import RepositorioContas
-from financas.repositorios.movimentacoes import RepositorioMovimentacoes
-from financas.servicos.saldo import gastos_por_categoria, resumo_mes, saldo_total, saldos_por_conta
+from oinc.modelos import Conta, Movimentacao
+from oinc.repositorios.categorias import RepositorioCategorias
+from oinc.repositorios.contas import RepositorioContas
+from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
+from oinc.servicos.saldo import gastos_por_categoria, resumo_mes, saldo_total, saldos_por_conta
 
 
 def id_categoria(con, nome):

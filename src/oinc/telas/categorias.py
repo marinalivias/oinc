@@ -2,10 +2,10 @@ import sqlite3
 
 import flet as ft
 
-from financas.erros import ErroValidacao
-from financas.modelos import Categoria
-from financas.repositorios.categorias import RepositorioCategorias
-from financas.telas.componentes import CORES, avisar, confirmar, titulo
+from oinc.erros import ErroValidacao
+from oinc.modelos import Categoria
+from oinc.repositorios.categorias import RepositorioCategorias
+from oinc.telas.componentes import CORES, avisar, confirmar, titulo
 
 NENHUMA = "nenhuma"
 

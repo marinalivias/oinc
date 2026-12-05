@@ -1,11 +1,11 @@
 import pytest
 
-from financas.db.conexao import conectar
-from financas.erros import ErroValidacao
-from financas.modelos import Categoria, Conta, Movimentacao
-from financas.repositorios.categorias import RepositorioCategorias
-from financas.repositorios.contas import RepositorioContas
-from financas.repositorios.movimentacoes import RepositorioMovimentacoes
+from oinc.db.conexao import conectar
+from oinc.erros import ErroValidacao
+from oinc.modelos import Categoria, Conta, Movimentacao
+from oinc.repositorios.categorias import RepositorioCategorias
+from oinc.repositorios.contas import RepositorioContas
+from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 
 
 def categoria(con, nome):

@@ -3,12 +3,12 @@ from datetime import date
 
 import flet as ft
 
-from financas.erros import ErroValidacao
-from financas.modelos import Movimentacao
-from financas.repositorios.categorias import RepositorioCategorias
-from financas.repositorios.contas import RepositorioContas
-from financas.repositorios.movimentacoes import RepositorioMovimentacoes
-from financas.telas.componentes import (
+from oinc.erros import ErroValidacao
+from oinc.modelos import Movimentacao
+from oinc.repositorios.categorias import RepositorioCategorias
+from oinc.repositorios.contas import RepositorioContas
+from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
+from oinc.telas.componentes import (
     COR_DESPESA,
     COR_RECEITA,
     CampoData,
@@ -16,8 +16,9 @@ from financas.telas.componentes import (
     avisar,
     confirmar,
     titulo,
+    vazio,
 )
-from financas.util import formatar, formatar_data, para_centavos
+from oinc.util import formatar, formatar_data, para_centavos
 
 TODAS = "todas"
 
@@ -238,7 +239,7 @@ class TelaMovimentacoes(ft.Column):
             subtitle=ft.Text(f"{formatar_data(m['data'])}   {categoria}   {contas}"),
             trailing=ft.Row(
                 [
-                    ft.Text(valor, weight=ft.FontWeight.W_500, color=cor_valor),
+                    ft.Text(valor, size=15, weight=ft.FontWeight.W_500, color=cor_valor),
                     ft.PopupMenuButton(
                         items=[
                             ft.PopupMenuItem(content="Editar", icon=ft.Icons.EDIT, on_click=lambda _: self.abrir_formulario(mov)),
@@ -267,5 +268,5 @@ class TelaMovimentacoes(ft.Column):
             f"{len(movs)} movimentacoes   Receitas {formatar(receitas)}   Despesas {formatar(despesas)}"
         )
         self.lista.controls = [self.item(m) for m in movs] or [
-            ft.Container(ft.Text("Nenhuma movimentacao neste mes"), padding=16)
+            vazio("Nenhuma movimentacao neste mes", "Use o botao Nova para registrar um gasto ou uma entrada.")
         ]

@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from financas.util import formatar, para_centavos, para_data, somar_meses
+from oinc.util import formatar, para_centavos, para_data, somar_meses
 
 
 @pytest.mark.parametrize(

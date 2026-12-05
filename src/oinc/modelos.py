@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-from financas.util import novo_id
+from oinc.util import novo_id
 
 TIPOS_CONTA = {
     "corrente": "Conta corrente",

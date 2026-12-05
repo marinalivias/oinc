@@ -2,20 +2,20 @@ import os
 import sqlite3
 from pathlib import Path
 
-from financas.db.migracoes import migrar
-from financas.db.padroes import semear
+from oinc.db.migracoes import migrar
+from oinc.db.padroes import semear
 
 
 def caminho_banco() -> Path:
-    if os.getenv("FINANCAS_DB"):
-        return Path(os.environ["FINANCAS_DB"])
+    if os.getenv("OINC_DB"):
+        return Path(os.environ["OINC_DB"])
     if os.getenv("FLET_APP_STORAGE_DATA"):
         pasta = Path(os.environ["FLET_APP_STORAGE_DATA"])
     else:
         base = os.getenv("XDG_DATA_HOME") or Path.home() / ".local" / "share"
-        pasta = Path(base) / "financas"
+        pasta = Path(base) / "oinc"
     pasta.mkdir(parents=True, exist_ok=True)
-    return pasta / "financas.db"
+    return pasta / "oinc.db"
 
 
 def conectar(caminho: str | Path | None = None) -> sqlite3.Connection:

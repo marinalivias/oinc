@@ -1,5 +1,5 @@
 [project]
-name = "financas"
+name = "oinc"
 version = "0.1.0"
 description = "Organizacao financeira pessoal"
 requires-python = ">=3.10"
@@ -10,10 +10,11 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest",
+    "cairosvg",
 ]
 
 [project.scripts]
-financas = "financas.main:executar"
+oinc = "oinc.main:executar"
 
 [build-system]
 requires = ["setuptools>=68"]

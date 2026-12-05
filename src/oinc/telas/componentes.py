@@ -3,10 +3,11 @@ from typing import Callable
 
 import flet as ft
 
-from financas.util import formatar_data, nome_mes, para_data, somar_meses
+from oinc.telas.tema import CORAL, MENTA
+from oinc.util import formatar_data, nome_mes, para_data, somar_meses
 
-COR_RECEITA = ft.Colors.GREEN_700
-COR_DESPESA = ft.Colors.RED_700
+COR_RECEITA = MENTA
+COR_DESPESA = CORAL
 
 CORES = {
     "#E53935": "Vermelho",
@@ -57,6 +58,22 @@ def confirmar(page: ft.Page, titulo: str, texto: str, ao_confirmar: Callable[[],
 
 def titulo(texto: str) -> ft.Text:
     return ft.Text(texto, size=24, weight=ft.FontWeight.BOLD)
+
+
+def vazio(texto: str, detalhe: str = "") -> ft.Container:
+    return ft.Container(
+        ft.Column(
+            [
+                ft.Image(src="mascote.svg", width=96, height=96),
+                ft.Text(texto, size=16, weight=ft.FontWeight.W_500, text_align=ft.TextAlign.CENTER),
+                ft.Text(detalhe, color=ft.Colors.ON_SURFACE_VARIANT, text_align=ft.TextAlign.CENTER, visible=bool(detalhe)),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=6,
+        ),
+        padding=24,
+        alignment=ft.Alignment.CENTER,
+    )
 
 
 def cartao(conteudo: ft.Control, **kwargs) -> ft.Card:

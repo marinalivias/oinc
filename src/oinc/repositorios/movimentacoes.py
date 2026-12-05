@@ -1,7 +1,7 @@
-from financas.erros import ErroValidacao
-from financas.modelos import TIPOS_MOVIMENTACAO, Movimentacao
-from financas.repositorios.base import Repositorio
-from financas.util import intervalo_mes
+from oinc.erros import ErroValidacao
+from oinc.modelos import TIPOS_MOVIMENTACAO, Movimentacao
+from oinc.repositorios.base import Repositorio
+from oinc.util import intervalo_mes
 
 
 class RepositorioMovimentacoes(Repositorio[Movimentacao]):

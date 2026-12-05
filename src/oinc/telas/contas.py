@@ -2,12 +2,12 @@ import sqlite3
 
 import flet as ft
 
-from financas.erros import ErroValidacao
-from financas.modelos import TIPOS_CONTA, Conta
-from financas.repositorios.contas import RepositorioContas
-from financas.servicos.saldo import saldos_por_conta
-from financas.telas.componentes import COR_DESPESA, avisar, confirmar, titulo
-from financas.util import formatar, para_centavos
+from oinc.erros import ErroValidacao
+from oinc.modelos import TIPOS_CONTA, Conta
+from oinc.repositorios.contas import RepositorioContas
+from oinc.servicos.saldo import saldos_por_conta
+from oinc.telas.componentes import COR_DESPESA, avisar, confirmar, titulo, vazio
+from oinc.util import formatar, para_centavos
 
 ICONES_CONTA = {
     "corrente": ft.Icons.ACCOUNT_BALANCE,
@@ -104,7 +104,7 @@ class TelaContas(ft.Column):
             subtitle=ft.Text(f"{TIPOS_CONTA[conta.tipo]}   Saldo inicial {formatar(conta.saldo_inicial)}"),
             trailing=ft.Row(
                 [
-                    ft.Text(formatar(saldo), weight=ft.FontWeight.W_500, color=COR_DESPESA if saldo < 0 else None),
+                    ft.Text(formatar(saldo), size=15, weight=ft.FontWeight.W_500, color=COR_DESPESA if saldo < 0 else None),
                     ft.PopupMenuButton(
                         items=[
                             ft.PopupMenuItem(content="Editar", icon=ft.Icons.EDIT, on_click=lambda _: self.abrir_formulario(conta)),
@@ -120,5 +120,5 @@ class TelaContas(ft.Column):
     def recarregar(self) -> None:
         saldos = saldos_por_conta(self.con)
         self.lista.controls = [self.item(c, saldos.get(c.id, 0)) for c in self.repo.listar()] or [
-            ft.Container(ft.Text("Nenhuma conta cadastrada"), padding=16)
+            vazio("Nenhuma conta cadastrada", "Crie uma conta para comecar a registrar.")
         ]
