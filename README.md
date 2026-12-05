@@ -38,6 +38,12 @@ python3 -m venv .venv
 .venv/bin/oinc
 ```
 
+Para colocar o Oinc no menu do sistema (Linux), com ícone:
+
+```bash
+.venv/bin/python ferramentas/instalar_atalho.py
+```
+
 Para abrir no navegador:
 
 ```bash

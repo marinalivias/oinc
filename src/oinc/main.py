@@ -31,6 +31,10 @@ MODOS = {"claro": ft.ThemeMode.LIGHT, "escuro": ft.ThemeMode.DARK}
 
 def main(page: ft.Page):
     page.title = "Oinc"
+    if not page.web:
+        page.window.icon = str(Path(ASSETS) / "icon.png")
+        page.window.min_width = 900
+        page.window.min_height = 600
     page.fonts = FONTES
     page.theme = tema_claro()
     page.dark_theme = tema_escuro()
