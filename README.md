@@ -8,16 +8,23 @@ Os dados ficam num banco SQLite no próprio computador. Não tem login, servidor
 
 ## O que já tem
 
-- Contas (corrente, poupança, dinheiro, cartão de crédito, investimento) com saldo inicial
-- Categorias e subcategorias de receitas e despesas, com cor e ícone, já com uma lista padrão
-- Registro de receitas, despesas e transferências entre contas
-- Tela inicial com:
-  - saldo atual e gráfico da evolução no mês
-  - porquinho que reage ao mês (feliz, preocupado ou dormindo)
-  - quanto entrou, quanto saiu e quanto ainda dá para gastar por dia
-  - gastos por categoria e por dia
+- **Adição rápida:** escreva `4 vendinha`, `25 uber pix`, `600 notebook 6x` ou `+1500 salário` e aperte Enter. O app aprende a categoria, a conta e o método pelo histórico.
+- **Lançamentos:** receitas, despesas e transferências, com método de pagamento (Pix, débito, crédito, dinheiro, boleto), compras parceladas no crédito e busca em todos os meses
+- **Contas fixas:** cadastradas uma vez, aparecem todo mês no Início para marcar como pagas
+- **Categorias:** cards com o gasto do mês, a média dos meses anteriores e um limite mensal opcional. Clicando, mostra os últimos 6 meses e os lançamentos.
+- **Planejamento:**
+  - previsão do saldo para 3, 6 ou 12 meses, usando a média real dos seus gastos, as contas fixas, as parcelas e os cofrinhos
+  - simulações (cortar uma categoria, compra à vista ou parcelada, mudança de renda, conta fixa nova) comparadas com a previsão atual
+- **Gráficos:**
+  - o ano mês a mês, médias de renda e gastos, gastos por categoria e por forma de pagamento
+  - histórico de todos os meses
+- **Cofrinhos:** metas com prazo, quanto guardar por mês e o dinheiro guardado separado do saldo
+- **Tela inicial:**
+  - saldo e evolução no mês
+  - porquinho que reage ao mês
+  - quanto ainda dá para gastar por dia
+  - contas do mês
   - dicas comparando com o mês anterior
-  - últimos lançamentos
 - Modo claro e escuro
 
 ## Como rodar
@@ -51,7 +58,7 @@ src/oinc/
   assets/         ícones, logo, mascotes e fonte
   db/             conexão, migrações e dados iniciais
   repositorios/   leitura e gravação no banco
-  servicos/       cálculos (saldo, resumo do mês, dicas)
+  servicos/       cálculos (saldo, dicas, previsão, simulação, resumo anual)
   telas/          interface em Flet
 ferramentas/      script que gera os ícones
 tests/
@@ -61,12 +68,8 @@ Mais detalhes em [docs/arquitetura.md](docs/arquitetura.md) e na [identidade vis
 
 ## Próximos passos
 
-1. Recorrências, parcelamentos e fatura de cartão
-2. Tela de gráficos e orçamento por categoria
-3. Cofrinhos com meta e prazo
-4. Planejamentos futuros
-5. Previsão de saldo e simulação de cenários
-6. Importação de extrato (CSV e OFX) e backup
-7. Versão Android e sincronização com o desktop
+1. Fatura do cartão de crédito com data de fechamento
+2. Importação de extrato (CSV e OFX) e backup
+3. Versão Android e sincronização com o desktop
 
 A fonte usada é a [Nunito](https://fonts.google.com/specimen/Nunito), sob a licença SIL Open Font License (`src/oinc/assets/fonts/OFL.txt`).

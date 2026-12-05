@@ -6,10 +6,12 @@ import flet as ft
 from oinc import preferencias
 from oinc.db.conexao import conectar
 from oinc.telas.categorias import TelaCategorias
+from oinc.telas.cofrinhos import TelaCofrinhos
 from oinc.telas.contas import TelaContas
-from oinc.telas.em_breve import TelaEmBreve
+from oinc.telas.graficos import TelaGraficos
 from oinc.telas.inicio import TelaInicio
 from oinc.telas.movimentacoes import TelaMovimentacoes
+from oinc.telas.planejamento import TelaPlanejamento
 from oinc.telas.tema import FONTES, tema_claro, tema_escuro
 
 ASSETS = str(Path(__file__).resolve().parent / "assets")
@@ -17,6 +19,7 @@ ASSETS = str(Path(__file__).resolve().parent / "assets")
 DESTINOS = [
     ("Início", ft.Icons.HOME_OUTLINED, ft.Icons.HOME_ROUNDED),
     ("Lançamentos", ft.Icons.RECEIPT_LONG_OUTLINED, ft.Icons.RECEIPT_LONG_ROUNDED),
+    ("Planejamento", ft.Icons.EVENT_NOTE_OUTLINED, ft.Icons.EVENT_NOTE_ROUNDED),
     ("Gráficos", ft.Icons.DONUT_LARGE_OUTLINED, ft.Icons.DONUT_LARGE_ROUNDED),
     ("Cofrinhos", ft.Icons.SAVINGS_OUTLINED, ft.Icons.SAVINGS_ROUNDED),
     ("Contas", ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED, ft.Icons.ACCOUNT_BALANCE_WALLET_ROUNDED),
@@ -35,21 +38,30 @@ def main(page: ft.Page):
     page.padding = 0
 
     con = conectar()
+    nomes = [n for n, _, _ in DESTINOS]
+
+    def ir_para(nome: str) -> None:
+        indice = nomes.index(nome)
+        for navegacao in (trilho, page.navigation_bar):
+            if navegacao is not None:
+                navegacao.selected_index = indice
+        mostrar(indice)
+
+    def abrir_mes(ano: int, mes: int) -> None:
+        inicio.seletor.definir(ano, mes)
+        ir_para("Início")
+
+    inicio = TelaInicio(page, con, ir_para)
     telas = [
-        TelaInicio(page, con),
+        inicio,
         TelaMovimentacoes(page, con),
-        TelaEmBreve(
-            "Gráficos",
-            "Aqui vão aparecer a evolução dos seus gastos mês a mês, comparações entre categorias e a previsão do saldo.",
-        ),
-        TelaEmBreve(
-            "Cofrinhos",
-            "Crie metas como uma viagem ou uma reserva de emergência e acompanhe quanto falta para chegar lá.",
-            "mascote_feliz.svg",
-        ),
+        TelaPlanejamento(page, con),
+        TelaGraficos(page, con, abrir_mes),
+        TelaCofrinhos(page, con),
         TelaContas(page, con),
         TelaCategorias(page, con),
     ]
+    trilho = None
     troca = ft.AnimatedSwitcher(
         ft.Container(),
         transition=ft.AnimatedSwitcherTransition.FADE,
@@ -95,34 +107,25 @@ def main(page: ft.Page):
         )
         page.add(ft.SafeArea(area, expand=True))
     else:
-        page.add(
-            ft.Row(
-                [
-                    ft.NavigationRail(
-                        destinations=[
-                            ft.NavigationRailDestination(
-                                icon=i, selected_icon=ft.Icon(s, color=ft.Colors.SURFACE), label=n
-                            )
-                            for n, i, s in DESTINOS
-                        ],
-                        selected_index=0,
-                        bgcolor=ft.Colors.SURFACE,
-                        indicator_color=ft.Colors.ON_SURFACE,
-                        trailing=ft.Container(botao_tema, padding=ft.Padding.only(top=24)),
-                        leading=ft.Container(
-                            ft.Image(src="mascote.svg", width=56, height=56),
-                            padding=ft.Padding.only(top=12, bottom=16),
-                        ),
-                        label_type=ft.NavigationRailLabelType.ALL,
-                        min_width=96,
-                        on_change=lambda e: mostrar(e.control.selected_index),
-                    ),
-                    area,
-                ],
-                expand=True,
-                spacing=0,
-            )
+        trilho = ft.NavigationRail(
+            destinations=[
+                ft.NavigationRailDestination(icon=i, selected_icon=ft.Icon(s, color=ft.Colors.SURFACE), label=n)
+                for n, i, s in DESTINOS
+            ],
+            selected_index=0,
+            bgcolor=ft.Colors.SURFACE,
+            indicator_color=ft.Colors.ON_SURFACE,
+            trailing=ft.Container(botao_tema, padding=ft.Padding.only(top=24)),
+            leading=ft.Container(
+                ft.Image(src="mascote.svg", width=56, height=56),
+                padding=ft.Padding.only(top=12, bottom=16),
+            ),
+            label_type=ft.NavigationRailLabelType.ALL,
+            min_width=96,
+            on_change=lambda e: mostrar(e.control.selected_index),
+            scrollable=True,
         )
+        page.add(ft.Row([trilho, area], expand=True, spacing=0))
     mostrar(0)
 
 

@@ -186,18 +186,30 @@ class SeletorMes(ft.Row):
         self.ano, self.mes = hoje.year, hoje.month
         self.ao_mudar = ao_mudar
         self.rotulo = ft.Text(nome_mes(self.ano, self.mes), size=16, font_family=FONTE_SEMI)
+        self.hoje = ft.TextButton("Voltar para hoje", icon=ft.Icons.TODAY_ROUNDED, on_click=self.voltar, visible=False)
         super().__init__(
             controls=[
                 ft.IconButton(ft.Icons.CHEVRON_LEFT, tooltip="Mês anterior", on_click=lambda _: self.mover(-1)),
                 ft.Container(self.rotulo, width=170, alignment=ft.Alignment.CENTER),
                 ft.IconButton(ft.Icons.CHEVRON_RIGHT, tooltip="Próximo mês", on_click=lambda _: self.mover(1)),
+                self.hoje,
             ],
             spacing=0,
         )
 
+    def definir(self, ano: int, mes: int) -> None:
+        self.ano, self.mes = ano, mes
+        self.rotulo.value = nome_mes(ano, mes)
+        atual = date.today()
+        self.hoje.visible = (ano, mes) != (atual.year, atual.month)
+
+    def voltar(self, _=None) -> None:
+        atual = date.today()
+        self.definir(atual.year, atual.month)
+        self.ao_mudar(self.ano, self.mes)
+
     def mover(self, quantidade: int) -> None:
-        self.ano, self.mes = somar_meses(self.ano, self.mes, quantidade)
-        self.rotulo.value = nome_mes(self.ano, self.mes)
+        self.definir(*somar_meses(self.ano, self.mes, quantidade))
         self.ao_mudar(self.ano, self.mes)
 
 

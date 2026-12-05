@@ -7,7 +7,7 @@ from oinc.telas.tema import FONTE_SEMI
 from oinc.erros import ErroValidacao
 from oinc.modelos import TIPOS_CONTA, Conta
 from oinc.repositorios.contas import RepositorioContas
-from oinc.servicos.saldo import saldos_por_conta
+from oinc.servicos.saldo import amanha, saldos_por_conta
 from oinc.telas.componentes import COR_DESPESA, avisar, confirmar, titulo, vazio
 from oinc.util import formatar, para_centavos
 
@@ -120,7 +120,7 @@ class TelaContas(ft.Column):
         )
 
     def recarregar(self) -> None:
-        saldos = saldos_por_conta(self.con)
+        saldos = saldos_por_conta(self.con, ate=amanha())
         self.lista.controls = [self.item(c, saldos.get(c.id, 0)) for c in self.repo.listar()] or [
             vazio("Nenhuma conta cadastrada", "Crie uma conta para começar a registrar.")
         ]

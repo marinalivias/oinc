@@ -48,6 +48,57 @@ MIGRACOES = [
     """
     ALTER TABLE categoria ADD COLUMN icone TEXT NOT NULL DEFAULT 'sell_rounded';
     """,
+    """
+    ALTER TABLE movimentacao ADD COLUMN metodo TEXT;
+    ALTER TABLE movimentacao ADD COLUMN grupo_id TEXT;
+    ALTER TABLE movimentacao ADD COLUMN parcela_numero INTEGER;
+    ALTER TABLE movimentacao ADD COLUMN parcela_total INTEGER;
+    ALTER TABLE movimentacao ADD COLUMN fixa_id TEXT;
+    ALTER TABLE categoria ADD COLUMN limite INTEGER;
+
+    CREATE INDEX idx_movimentacao_grupo ON movimentacao (grupo_id);
+    CREATE INDEX idx_movimentacao_fixa ON movimentacao (fixa_id);
+    CREATE INDEX idx_movimentacao_descricao ON movimentacao (descricao);
+
+    CREATE TABLE conta_fixa (
+        id TEXT PRIMARY KEY,
+        descricao TEXT NOT NULL,
+        valor INTEGER NOT NULL CHECK (valor > 0),
+        dia INTEGER NOT NULL CHECK (dia BETWEEN 1 AND 31),
+        categoria_id TEXT NOT NULL REFERENCES categoria (id),
+        conta_id TEXT NOT NULL REFERENCES conta (id),
+        metodo TEXT,
+        ativa INTEGER NOT NULL DEFAULT 1,
+        criado_em TEXT NOT NULL,
+        atualizado_em TEXT NOT NULL,
+        excluido INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE cofrinho (
+        id TEXT PRIMARY KEY,
+        nome TEXT NOT NULL,
+        meta INTEGER NOT NULL CHECK (meta > 0),
+        prazo TEXT,
+        cor TEXT NOT NULL DEFAULT '#F2C14E',
+        icone TEXT NOT NULL DEFAULT 'savings_rounded',
+        criado_em TEXT NOT NULL,
+        atualizado_em TEXT NOT NULL,
+        excluido INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE cofrinho_movimento (
+        id TEXT PRIMARY KEY,
+        cofrinho_id TEXT NOT NULL REFERENCES cofrinho (id),
+        conta_id TEXT NOT NULL REFERENCES conta (id),
+        valor INTEGER NOT NULL CHECK (valor <> 0),
+        data TEXT NOT NULL,
+        criado_em TEXT NOT NULL,
+        atualizado_em TEXT NOT NULL,
+        excluido INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE INDEX idx_cofrinho_movimento_data ON cofrinho_movimento (data);
+    """,
 ]
 
 

@@ -1,17 +1,27 @@
 import sqlite3
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 from oinc.util import intervalo_mes
+
+
+def amanha() -> str:
+    return (date.today() + timedelta(days=1)).isoformat()
 
 
 @dataclass
 class ResumoMes:
     receitas: int
     despesas: int
+    guardado: int = 0
 
     @property
     def resultado(self) -> int:
         return self.receitas - self.despesas
+
+    @property
+    def livre(self) -> int:
+        return self.resultado - self.guardado
 
 
 @dataclass
@@ -25,7 +35,7 @@ class GastoCategoria:
 
 def saldos_por_conta(con: sqlite3.Connection, ate: str | None = None) -> dict[str, int]:
     filtro_data = "AND m.data < ?" if ate else ""
-    parametros = [ate] * 3 if ate else []
+    parametros = [ate] * 4 if ate else []
     sql = f"""
         SELECT c.id,
                c.saldo_inicial
@@ -35,6 +45,8 @@ def saldos_por_conta(con: sqlite3.Connection, ate: str | None = None) -> dict[st
                            WHERE m.excluido = 0 AND m.tipo IN ('despesa', 'transferencia') AND m.conta_id = c.id {filtro_data}), 0)
                + COALESCE((SELECT SUM(m.valor) FROM movimentacao m
                            WHERE m.excluido = 0 AND m.tipo = 'transferencia' AND m.conta_destino_id = c.id {filtro_data}), 0)
+               - COALESCE((SELECT SUM(m.valor) FROM cofrinho_movimento m
+                           WHERE m.excluido = 0 AND m.conta_id = c.id {filtro_data}), 0)
                AS saldo
         FROM conta c
         WHERE c.excluido = 0
@@ -57,11 +69,18 @@ def resumo_mes(con: sqlite3.Connection, ano: int, mes: int) -> ResumoMes:
         """,
         (inicio, fim),
     ).fetchone()
-    return ResumoMes(linha["receitas"], linha["despesas"])
+    guardado = con.execute(
+        "SELECT COALESCE(SUM(valor), 0) FROM cofrinho_movimento WHERE excluido = 0 AND data >= ? AND data < ?",
+        (inicio, fim),
+    ).fetchone()[0]
+    return ResumoMes(linha["receitas"], linha["despesas"], guardado)
 
 
 def gastos_por_categoria(con: sqlite3.Connection, ano: int, mes: int) -> list[GastoCategoria]:
-    inicio, fim = intervalo_mes(ano, mes)
+    return gastos_por_categoria_periodo(con, *intervalo_mes(ano, mes))
+
+
+def gastos_por_categoria_periodo(con: sqlite3.Connection, inicio: str, fim: str) -> list[GastoCategoria]:
     linhas = con.execute(
         """
         SELECT COALESCE(pai.id, cat.id) AS id,
@@ -109,8 +128,28 @@ def evolucao_saldo(con: sqlite3.Connection, ano: int, mes: int, ate_dia: int) ->
         "CASE tipo WHEN 'receita' THEN valor WHEN 'despesa' THEN -valor ELSE 0 END",
         "",
     )
+    cofrinho = {
+        l["dia"]: l["total"]
+        for l in con.execute(
+            "SELECT CAST(substr(data, 9, 2) AS INTEGER) AS dia, SUM(valor) AS total FROM cofrinho_movimento "
+            "WHERE excluido = 0 AND data >= ? AND data < ? GROUP BY dia",
+            intervalo_mes(ano, mes),
+        ).fetchall()
+    }
     pontos = [(0, saldo)]
     for dia in range(1, ate_dia + 1):
-        saldo += variacao.get(dia, 0)
+        saldo += variacao.get(dia, 0) - cofrinho.get(dia, 0)
         pontos.append((dia, saldo))
     return pontos
+
+
+def totais_categorias(con: sqlite3.Connection, inicio: str, fim: str) -> dict[str, tuple[int, int]]:
+    linhas = con.execute(
+        """
+        SELECT categoria_id AS id, SUM(valor) AS total, COUNT(*) AS qtd FROM movimentacao
+        WHERE excluido = 0 AND tipo <> 'transferencia' AND categoria_id IS NOT NULL AND data >= ? AND data < ?
+        GROUP BY categoria_id
+        """,
+        (inicio, fim),
+    ).fetchall()
+    return {l["id"]: (l["total"], l["qtd"]) for l in linhas}

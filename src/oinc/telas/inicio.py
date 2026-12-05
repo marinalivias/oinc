@@ -5,12 +5,14 @@ from datetime import date, datetime
 import flet as ft
 import flet_charts as fc
 
+from oinc.erros import ErroValidacao
 from oinc.repositorios.contas import RepositorioContas
+from oinc.repositorios.contas_fixas import RepositorioContasFixas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.painel import dicas, humor, pode_gastar_por_dia
 from oinc.servicos.saldo import evolucao_saldo, gastos_por_categoria, gastos_por_dia, resumo_mes
 from oinc.telas.componentes import SeletorMes, avisar, bolinha, cartao, data_amigavel, vazio
-from oinc.telas.movimentacoes import FormularioMovimentacao
+from oinc.telas.movimentacoes import BarraRapida, FormularioMovimentacao
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar
 
@@ -46,7 +48,7 @@ def reais(centavos: int) -> float:
 
 
 class TelaInicio(ft.Column):
-    def __init__(self, page: ft.Page, con: sqlite3.Connection):
+    def __init__(self, page: ft.Page, con: sqlite3.Connection, ir_para=None):
         super().__init__(expand=True, scroll=ft.ScrollMode.AUTO, spacing=14)
         self._page = page
         self.con = con
@@ -56,7 +58,11 @@ class TelaInicio(ft.Column):
         self.linha_saldo = ft.ResponsiveRow(spacing=12, run_spacing=12)
         self.linha_valores = ft.ResponsiveRow(spacing=12, run_spacing=12)
         self.linha_graficos = ft.ResponsiveRow(spacing=12, run_spacing=12)
+        self.ir_para = ir_para
         self.linha_dicas = ft.ResponsiveRow(spacing=12, run_spacing=12)
+        self.fixas = ft.Column(spacing=0)
+        self.fixas_resumo = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.dicas = ft.Column(spacing=12)
         self.ultimas = ft.Column(spacing=0)
         self.controls = [
             ft.Row(
@@ -71,6 +77,7 @@ class TelaInicio(ft.Column):
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
+            BarraRapida(page, con, self.atualizar),
             self.seletor,
             self.linha_saldo,
             self.linha_valores,
@@ -112,8 +119,32 @@ class TelaInicio(ft.Column):
             self.cartao_categorias(ano, mes, resumo.despesas),
             self.cartao_dias(ano, mes, dias_no_mes),
         ]
-        self.linha_dicas.controls = [self.cartao_dica(d) for d in dicas(self.con, ano, mes)]
-        self.linha_dicas.visible = bool(self.linha_dicas.controls)
+        self.dicas.controls = [self.cartao_dica(d) for d in dicas(self.con, ano, mes)]
+        self.preencher_fixas(ano, mes)
+        self.linha_dicas.controls = [
+            cartao(
+                ft.Column(
+                    [
+                        ft.Row(
+                            [
+                                subtitulo("Contas do mês"),
+                                ft.TextButton(
+                                    "Gerenciar",
+                                    icon=ft.Icons.TUNE_ROUNDED,
+                                    on_click=lambda _: self.ir_para and self.ir_para("Planejamento"),
+                                ),
+                            ],
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        ),
+                        self.fixas_resumo,
+                        self.fixas,
+                    ],
+                    spacing=4,
+                ),
+                col={"md": 6},
+            ),
+            ft.Container(self.dicas, col={"md": 6}),
+        ]
         movs = RepositorioMovimentacoes(self.con).listar_mes(ano, mes)[:6]
         self.ultimas.controls = [self.linha(m) for m in movs] or [
             vazio("Nada por aqui ainda", "Use o botão Novo lançamento para registrar um gasto ou uma entrada.")
@@ -380,6 +411,51 @@ class TelaInicio(ft.Column):
             )
         return cartao(ft.Column([subtitulo("Gastos por dia"), corpo], spacing=10), col={"md": 6})
 
+    def preencher_fixas(self, ano: int, mes: int) -> None:
+        repo = RepositorioContasFixas(self.con)
+        situacao = repo.situacao_mes(ano, mes)
+        if not situacao:
+            self.fixas_resumo.value = "Cadastre aluguel, faculdade, assinaturas e outras contas que se repetem todo mês para ir marcando o que já pagou."
+            self.fixas.controls = []
+            return
+        pagas = sum(1 for _, pago in situacao if pago)
+        falta = sum(f.valor for f, pago in situacao if not pago)
+        self.fixas_resumo.value = (
+            f"{pagas} de {len(situacao)} pagas" + (f", faltam {formatar(falta)}" if falta else ". Tudo pago!")
+        )
+
+        def marcar(fixa, pago_id):
+            def acao(e):
+                try:
+                    if e.control.value and not pago_id:
+                        repo.pagar(fixa, ano, mes)
+                    elif not e.control.value and pago_id:
+                        repo.desfazer(fixa.id, ano, mes)
+                except ErroValidacao as erro:
+                    avisar(self._page, str(erro), erro=True)
+                self.atualizar()
+
+            return acao
+
+        self.fixas.controls = [
+            ft.Row(
+                [
+                    ft.Checkbox(value=bool(pago), on_change=marcar(fixa, pago)),
+                    ft.Column(
+                        [
+                            ft.Text(fixa.descricao, font_family=FONTE_SEMI, color=ft.Colors.ON_SURFACE_VARIANT if pago else None),
+                            ft.Text(f"Vence dia {fixa.dia}", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                        ],
+                        spacing=0,
+                        expand=True,
+                    ),
+                    ft.Text(formatar(fixa.valor), font_family=FONTE_BOLD, color=ft.Colors.ON_SURFACE_VARIANT if pago else COR_DESPESA),
+                ],
+                height=50,
+            )
+            for fixa, pago in situacao
+        ]
+
     def cartao_dica(self, dica) -> ft.Container:
         icone_, fundo, cor = ESTILO_DICA[dica.tipo]
         return cartao(
@@ -397,7 +473,6 @@ class TelaInicio(ft.Column):
                 ],
                 spacing=12,
             ),
-            col={"md": 6},
         )
 
     def linha(self, m: dict) -> ft.Row:

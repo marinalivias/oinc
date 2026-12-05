@@ -51,7 +51,7 @@ def pode_gastar_por_dia(con: sqlite3.Connection, ano: int, mes: int, hoje: date 
         return None
     resumo = resumo_mes(con, ano, mes)
     dias_restantes = calendar.monthrange(ano, mes)[1] - hoje.day + 1
-    return max(resumo.resultado, 0) // dias_restantes
+    return max(resumo.livre, 0) // dias_restantes
 
 
 def dicas(con: sqlite3.Connection, ano: int, mes: int, limite: int = 2) -> list[Dica]:

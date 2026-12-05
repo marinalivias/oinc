@@ -1,0 +1,128 @@
+from datetime import date
+
+import pytest
+
+from oinc.erros import ErroValidacao
+from oinc.modelos import Cofrinho, Conta, ContaFixa, Movimentacao
+from oinc.repositorios.categorias import RepositorioCategorias
+from oinc.repositorios.cofrinhos import RepositorioCofrinhos
+from oinc.repositorios.contas import RepositorioContas
+from oinc.repositorios.contas_fixas import RepositorioContasFixas
+from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
+from oinc.servicos.anual import historico, medias, meses_do_ano, por_metodo_mes
+from oinc.servicos.previsao import Ajuste, base_mensal, projetar
+from oinc.servicos.rapido import interpretar
+from oinc.servicos.saldo import resumo_mes, saldo_total
+
+
+def cat(con, nome):
+    return next(c.id for c in RepositorioCategorias(con).listar() if c.nome == nome)
+
+
+def conta(con):
+    return RepositorioContas(con).listar()[0].id
+
+
+@pytest.mark.parametrize(
+    "texto, valor, descricao, tipo, metodo, parcelas",
+    [
+        ("4 vendinha", 400, "Vendinha", None, None, 1),
+        ("vendinha 4", 400, "Vendinha", None, None, 1),
+        ("4,50 pão na padaria pix", 450, "Pão na padaria", None, "pix", 1),
+        ("600 notebook 6x", 60000, "Notebook", None, "credito", 6),
+        ("+1500 salário", 150000, "Salário", "receita", None, 1),
+        ("recebi 50 do joão", 5000, "João", "receita", None, 1),
+        ("R$ 12 açaí débito", 1200, "Açaí", None, "debito", 1),
+    ],
+)
+def test_interpretar(texto, valor, descricao, tipo, metodo, parcelas):
+    r = interpretar(texto)
+    assert (r.valor, r.descricao, r.tipo, r.metodo, r.parcelas) == (valor, descricao, tipo, metodo, parcelas)
+
+
+def test_interpretar_sem_valor():
+    with pytest.raises(ValueError):
+        interpretar("vendinha")
+
+
+def test_sugestao_aprende_com_historico(con):
+    repo = RepositorioMovimentacoes(con)
+    repo.salvar(Movimentacao("despesa", 300, "2026-12-01", conta(con), "Vendinha", cat(con, "Mercado"), metodo="pix"))
+    assert repo.sugestao("vendinha")["categoria_id"] == cat(con, "Mercado")
+    assert repo.sugestao("Vendinha da esquina")["metodo"] == "pix"
+    assert repo.sugestao("farmácia") is None
+
+
+def test_parcelado(con):
+    repo = RepositorioMovimentacoes(con)
+    criadas = repo.salvar_parcelado(
+        Movimentacao("despesa", 100001, "2026-01-31", conta(con), "Notebook", cat(con, "Eletrônicos"), metodo="credito"), 3
+    )
+    assert [m.data for m in criadas] == ["2026-01-31", "2026-02-28", "2026-03-31"]
+    assert [m.valor for m in criadas] == [33335, 33333, 33333]
+    assert [m.parcela_numero for m in criadas] == [1, 2, 3]
+    assert len({m.grupo_id for m in criadas}) == 1
+    repo.excluir_grupo(criadas[0].grupo_id)
+    assert repo.listar() == []
+
+
+def test_contas_fixas(con):
+    repo = RepositorioContasFixas(con)
+    fixa = repo.salvar(ContaFixa("Spotify", 1190, 31, cat(con, "Assinaturas"), conta(con), "credito"))
+    assert repo.situacao_mes(2026, 2) == [(fixa, None)]
+    mov = repo.pagar(fixa, 2026, 2)
+    assert mov.data == "2026-02-28" and mov.fixa_id == fixa.id
+    assert repo.situacao_mes(2026, 2)[0][1] == mov.id
+    with pytest.raises(ErroValidacao):
+        repo.pagar(fixa, 2026, 2)
+    repo.desfazer(fixa.id, 2026, 2)
+    assert repo.situacao_mes(2026, 2)[0][1] is None
+
+
+def test_cofrinho_tira_do_saldo(con):
+    banco = RepositorioContas(con).salvar(Conta("Banco", saldo_inicial=100000))
+    repo = RepositorioCofrinhos(con)
+    viagem = repo.salvar(Cofrinho("Viagem", 300000, "2027-06-30"))
+    repo.movimentar(viagem.id, banco.id, 40000, "2026-12-05")
+    assert repo.guardado(viagem.id) == 40000
+    assert saldo_total(con) == 60000
+    assert resumo_mes(con, 2026, 12).guardado == 40000
+    assert repo.por_mes(viagem, date(2026, 12, 5)) == 37143
+    with pytest.raises(ErroValidacao):
+        repo.movimentar(viagem.id, banco.id, -50000, "2026-12-06")
+    with pytest.raises(ErroValidacao):
+        repo.excluir(viagem.id)
+
+
+def test_resumo_anual_e_metodo(con):
+    repo = RepositorioMovimentacoes(con)
+    repo.salvar(Movimentacao("receita", 200000, "2026-01-05", conta(con), "", cat(con, "Salário")))
+    repo.salvar(Movimentacao("despesa", 50000, "2026-01-10", conta(con), "", cat(con, "Mercado"), metodo="pix"))
+    repo.salvar(Movimentacao("despesa", 10000, "2026-01-11", conta(con), "", cat(con, "Mercado"), metodo="credito"))
+    repo.salvar(Movimentacao("despesa", 20000, "2026-03-10", conta(con), "", cat(con, "Mercado"), metodo="pix"))
+    m = medias([r for _, r in meses_do_ano(con, 2026)])
+    assert (m.receitas, m.despesas, m.meses) == (100000, 40000, 2)
+    assert por_metodo_mes(con, 2026, 1) == [("Pix", 50000), ("Crédito", 10000)]
+    assert [(a, ms) for a, ms, _ in historico(con)] == [(2026, 3), (2026, 1)]
+
+
+def test_previsao_e_simulacao(con):
+    banco = RepositorioContas(con).salvar(Conta("Banco", saldo_inicial=100000))
+    repo = RepositorioMovimentacoes(con)
+    for mes in (9, 10, 11):
+        repo.salvar(Movimentacao("receita", 300000, f"2026-{mes:02d}-05", banco.id, "", cat(con, "Salário")))
+        repo.salvar(Movimentacao("despesa", 100000, f"2026-{mes:02d}-10", banco.id, "", cat(con, "Mercado")))
+    fixa = RepositorioContasFixas(con).salvar(ContaFixa("Aluguel", 50000, 10, cat(con, "Aluguel"), banco.id))
+    hoje = date(2026, 12, 1)
+    base = base_mensal(con, hoje)
+    assert (base.receitas, base.variaveis) == (300000, 100000)
+    assert base.por_categoria == {cat(con, "Alimentação"): 100000}
+    previsto = projetar(con, 2, hoje=hoje)
+    saldo_hoje = 100000 + 3 * 200000
+    assert previsto[0].saldo == saldo_hoje + 300000 - 50000 - 100000
+    assert previsto[1].saldo == previsto[0].saldo + 150000
+    simulado = projetar(con, 2, [Ajuste("corte", 50, categoria_id=cat(con, "Alimentação")), Ajuste("parcelado", 60000, mes=1, parcelas=2)], hoje=hoje)
+    assert simulado[1].saldo - simulado[0].saldo == 150000 + 50000 - 30000
+    assert simulado[0].saldo == previsto[0].saldo
+    RepositorioContasFixas(con).pagar(fixa, 2026, 12)
+    assert projetar(con, 0, hoje=date(2026, 12, 15))[0].partes["Contas fixas a pagar"] == 0

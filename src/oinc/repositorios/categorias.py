@@ -30,6 +30,10 @@ class RepositorioCategorias(Repositorio[Categoria]):
             raise ErroValidacao("Informe o nome da categoria")
         if categoria.tipo not in ("receita", "despesa"):
             raise ErroValidacao("Tipo de categoria inválido")
+        if categoria.limite is not None and categoria.limite < 0:
+            raise ErroValidacao("O limite não pode ser negativo")
+        if categoria.limite == 0:
+            categoria.limite = None
         if not re.fullmatch(r"#[0-9A-Fa-f]{6}", categoria.cor or ""):
             raise ErroValidacao("Cor inválida")
         if categoria.pai_id:

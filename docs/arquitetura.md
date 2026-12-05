@@ -2,49 +2,63 @@
 
 ## Camadas
 
-- `telas`: so monta a interface e chama os repositorios e servicos
-- `servicos`: calculos sobre os dados (saldos, resumos, previsoes)
-- `repositorios`: leitura, gravacao e validacao de cada tabela
-- `db`: conexao, migracoes e dados iniciais
+- `telas`: só monta a interface e chama os repositórios e serviços
+- `servicos`: cálculos sobre os dados (saldos, resumos, dicas, previsão, simulação, resumo anual, adição rápida)
+- `repositorios`: leitura, gravação e validação de cada tabela
+- `db`: conexão, migrações e dados iniciais
 
-Assim a parte de calculo pode ser testada sem abrir a interface.
+Assim a parte de cálculo pode ser testada sem abrir a interface.
 
 ## Banco de dados
 
-SQLite. As migracoes ficam em `db/migracoes.py`, numa lista em ordem. A versao atual do banco e guardada em `PRAGMA user_version`, e ao abrir o app so as migracoes que faltam sao aplicadas. Para mudar o banco, adicione um item novo no fim da lista e nunca altere os que ja existem.
+SQLite. As migrações ficam em `db/migracoes.py`, numa lista em ordem. A versão atual do banco é guardada em `PRAGMA user_version`, e ao abrir o app só as migrações que faltam são aplicadas. Para mudar o banco, adicione um item novo no fim da lista e nunca altere os que já existem.
 
 ### Tabelas
 
 ```
-conta         id, nome, tipo, saldo_inicial
-categoria     id, nome, tipo, pai_id, cor
-movimentacao  id, tipo, valor, data, descricao, conta_id, conta_destino_id, categoria_id
+conta               id, nome, tipo, saldo_inicial
+categoria           id, nome, tipo, pai_id, cor, icone, limite
+movimentacao        id, tipo, valor, data, descricao, conta_id, conta_destino_id, categoria_id,
+                    metodo, grupo_id, parcela_numero, parcela_total, fixa_id
+conta_fixa          id, descricao, valor, dia, categoria_id, conta_id, metodo, ativa
+cofrinho            id, nome, meta, prazo, cor, icone
+cofrinho_movimento  id, cofrinho_id, conta_id, valor, data
 ```
 
-Todas tem tambem `criado_em`, `atualizado_em` e `excluido`.
+Todas têm também `criado_em`, `atualizado_em` e `excluido`.
 
 ### Regras
 
-- Valores sao guardados em centavos, como inteiro. Nunca usar float para dinheiro.
-- O valor da movimentacao e sempre positivo. O tipo diz se entra ou sai.
-- Transferencia sai de `conta_id` e entra em `conta_destino_id`. Nao tem categoria e nao conta como receita nem despesa no resumo do mes.
-- Categorias tem no maximo dois niveis. Nos graficos, a subcategoria soma na categoria principal.
-- Datas em ISO (`AAAA-MM-DD`). Horarios de controle em UTC.
+- Valores são guardados em centavos, como inteiro. Nunca usar float para dinheiro.
+- O valor do lançamento é sempre positivo. O tipo diz se entra ou sai.
+- Transferência sai de `conta_id` e entra em `conta_destino_id`. Não tem categoria e não conta como receita nem despesa no resumo do mês.
+- Categorias têm no máximo dois níveis. Nos gráficos, a subcategoria soma na categoria principal.
+- Compra parcelada vira um lançamento por mês, ligados pelo mesmo `grupo_id`. A parcela cai no mês em que é paga.
+- Pagar uma conta fixa cria um lançamento com `fixa_id`. Desmarcar exclui esse lançamento.
+- Guardar num cofrinho tira o valor do saldo da conta (`cofrinho_movimento` com valor positivo). Tirar do cofrinho devolve (valor negativo).
+- O saldo atual conta só o que tem data até hoje. Parcelas futuras entram na previsão.
+- Datas em ISO (`AAAA-MM-DD`). Horários de controle em UTC.
+
+## Adição rápida
+
+`servicos/rapido.py` lê frases como `4 vendinha`, `25 uber pix`, `600 notebook 6x` ou `+1500 salário`: o número é o valor, `+` ou "recebi" indicam entrada, `pix`, `débito`, `crédito`, `dinheiro` e `boleto` são o método e `6x` são as parcelas. O resto vira a descrição. A categoria, a conta e o método vêm do último lançamento com a mesma descrição (ou que começa com a mesma palavra). Sem histórico, o formulário abre já preenchido para escolher a categoria.
+
+## Previsão e simulação
+
+Em `servicos/previsao.py`:
+
+- Base: média dos últimos 3 meses (ou menos, se não houver) de entradas e de gastos do dia a dia, sem contar contas fixas e parcelas.
+- Para cada mês: entradas médias, contas fixas ativas, lançamentos já agendados (parcelas), gastos do dia a dia e o que os cofrinhos pedem por mês para cumprir o prazo.
+- No mês atual, desconta o que já entrou, o que já foi gasto e as contas já pagas.
+- Simulações são ajustes aplicados em cima da previsão: cortar uma porcentagem da média de uma categoria, compra à vista, compra parcelada, mudança de renda ou conta fixa nova. Nada é gravado no banco.
 
 ## Preparado para sincronizar
 
-A ideia e registrar gastos pelo celular e juntar com o desktop sem depender de servidor. Por isso, desde o inicio:
+A ideia é registrar gastos pelo celular e juntar com o desktop sem depender de servidor. Por isso, desde o início:
 
-- Os ids sao UUID, entao celular e desktop podem criar registros ao mesmo tempo sem conflito.
-- Nada e apagado de verdade, o registro so recebe `excluido = 1`. Assim a exclusao tambem pode ser enviada para o outro aparelho.
-- Todo registro tem `atualizado_em`. Em conflito, vale a edicao mais recente.
-- As categorias padrao e a conta Carteira tem ids fixos (UUID v5), entao sao iguais em qualquer aparelho e nao duplicam.
+- Os ids são UUID, então celular e desktop podem criar registros ao mesmo tempo sem conflito.
+- Nada é apagado de verdade, o registro só recebe `excluido = 1`. Assim a exclusão também pode ser enviada para o outro aparelho.
+- Todo registro tem `atualizado_em`. Em conflito, vale a edição mais recente.
+- As categorias padrão e a conta Carteira têm ids fixos (UUID v5), então são iguais em qualquer aparelho e não duplicam.
 
-O plano para a sincronizacao e cada aparelho exportar o que mudou desde a ultima vez para um arquivo JSON numa pasta compartilhada (Syncthing, por exemplo), e o outro aparelho ler e mesclar. O arquivo `.db` nao deve ser sincronizado direto, porque pode corromper com edicoes nos dois lados.
-
-## Previsao (planejado)
-
-- Parte certa: recorrencias e parcelas cadastradas, projetadas mes a mes.
-- Parte variavel: media dos ultimos meses por categoria, sem contar o que ja e recorrente.
-- Cofrinhos e planos entram como saidas futuras.
-- Cenarios: aplicar ajustes (cortar uma categoria, uma compra nova) e comparar com a projecao normal.
+O plano para a sincronização é cada aparelho exportar o que mudou desde a última vez para um arquivo JSON numa pasta compartilhada (Syncthing, por exemplo), e o outro aparelho ler e mesclar. O arquivo `.db` não deve ser sincronizado direto, porque pode corromper com edições nos dois lados.
