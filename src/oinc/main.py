@@ -8,7 +8,7 @@ from oinc.telas.categorias import TelaCategorias
 from oinc.telas.contas import TelaContas
 from oinc.telas.inicio import TelaInicio
 from oinc.telas.movimentacoes import TelaMovimentacoes
-from oinc.telas.tema import ROSA_FORTE, tema_claro, tema_escuro
+from oinc.telas.tema import tema_claro, tema_escuro
 
 ASSETS = str(Path(__file__).resolve().parent / "assets")
 
@@ -60,14 +60,7 @@ def main(page: ft.Page):
                         ],
                         selected_index=0,
                         leading=ft.Container(
-                            ft.Column(
-                                [
-                                    ft.Image(src="mascote.svg", width=48, height=48),
-                                    ft.Text("oinc", size=20, weight=ft.FontWeight.BOLD, color=ROSA_FORTE),
-                                ],
-                                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                                spacing=0,
-                            ),
+                            ft.Image(src="mascote.svg", width=56, height=56),
                             padding=ft.Padding.only(top=12, bottom=16),
                         ),
                         label_type=ft.NavigationRailLabelType.ALL,
