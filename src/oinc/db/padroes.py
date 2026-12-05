@@ -6,19 +6,19 @@ from oinc.util import agora
 NAMESPACE = uuid.UUID("6f1c2d4e-8a3b-4c5d-9e7f-1a2b3c4d5e6f")
 
 CATEGORIAS = [
-    ("despesa", "Moradia", "#8D6E63", ["Aluguel", "Contas da casa", "Manutencao"]),
-    ("despesa", "Alimentacao", "#EF6C00", ["Mercado", "Restaurante", "Delivery"]),
-    ("despesa", "Transporte", "#1E88E5", ["Combustivel", "Aplicativo", "Transporte publico"]),
-    ("despesa", "Saude", "#E53935", ["Farmacia", "Consultas", "Plano de saude"]),
-    ("despesa", "Educacao", "#5E35B1", ["Faculdade", "Cursos", "Livros"]),
-    ("despesa", "Lazer", "#D81B60", ["Passeios", "Viagens", "Jogos"]),
-    ("despesa", "Assinaturas", "#00897B", []),
-    ("despesa", "Compras", "#6D4C41", ["Roupas", "Eletronicos"]),
-    ("despesa", "Outros gastos", "#757575", []),
-    ("receita", "Salario", "#43A047", []),
-    ("receita", "Renda extra", "#7CB342", []),
-    ("receita", "Rendimentos", "#00ACC1", []),
-    ("receita", "Outras receitas", "#9E9E9E", []),
+    ("despesa", "Moradia", "#A89BE6", ["Aluguel", "Contas da casa", "Manutencao"]),
+    ("despesa", "Alimentacao", "#F5B66B", ["Mercado", "Restaurante", "Delivery"]),
+    ("despesa", "Transporte", "#7DB4E6", ["Combustivel", "Aplicativo", "Transporte publico"]),
+    ("despesa", "Saude", "#F29A7E", ["Farmacia", "Consultas", "Plano de saude"]),
+    ("despesa", "Educacao", "#C58BD9", ["Faculdade", "Cursos", "Livros"]),
+    ("despesa", "Lazer", "#E88AA8", ["Passeios", "Viagens", "Jogos"]),
+    ("despesa", "Assinaturas", "#6CCBB8", []),
+    ("despesa", "Compras", "#C49A84", ["Roupas", "Eletronicos"]),
+    ("despesa", "Outros gastos", "#A8A0A6", []),
+    ("receita", "Salario", "#7CC79A", []),
+    ("receita", "Renda extra", "#EBC860", []),
+    ("receita", "Rendimentos", "#6CCBB8", []),
+    ("receita", "Outras receitas", "#A8A0A6", []),
 ]
 
 

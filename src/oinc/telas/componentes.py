@@ -3,29 +3,22 @@ from typing import Callable
 
 import flet as ft
 
-from oinc.telas.tema import CORAL, MENTA
+from oinc.telas.tema import COR_DESPESA, COR_RECEITA, RAIO
 from oinc.util import formatar_data, nome_mes, para_data, somar_meses
 
-COR_RECEITA = MENTA
-COR_DESPESA = CORAL
-
 CORES = {
-    "#E53935": "Vermelho",
-    "#D81B60": "Rosa",
-    "#8E24AA": "Roxo",
-    "#5E35B1": "Violeta",
-    "#1E88E5": "Azul",
-    "#00ACC1": "Ciano",
-    "#00897B": "Verde agua",
-    "#43A047": "Verde",
-    "#7CB342": "Verde claro",
-    "#FDD835": "Amarelo",
-    "#EF6C00": "Laranja",
-    "#8D6E63": "Marrom claro",
-    "#6D4C41": "Marrom",
-    "#757575": "Cinza",
-    "#607D8B": "Cinza azulado",
-    "#9E9E9E": "Cinza claro",
+    "#E88AA8": "Rosa",
+    "#F29A7E": "Coral",
+    "#F5B66B": "Laranja",
+    "#EBC860": "Amarelo",
+    "#7CC79A": "Verde",
+    "#6CCBB8": "Menta",
+    "#7DB4E6": "Azul",
+    "#8FA6B8": "Azul acinzentado",
+    "#A89BE6": "Lilas",
+    "#C58BD9": "Roxo",
+    "#C49A84": "Marrom",
+    "#A8A0A6": "Cinza",
 }
 
 
@@ -76,8 +69,41 @@ def vazio(texto: str, detalhe: str = "") -> ft.Container:
     )
 
 
-def cartao(conteudo: ft.Control, **kwargs) -> ft.Card:
-    return ft.Card(content=ft.Container(conteudo, padding=16), **kwargs)
+def cartao(conteudo: ft.Control, **kwargs) -> ft.Container:
+    return ft.Container(
+        conteudo,
+        padding=16,
+        border_radius=RAIO,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        **kwargs,
+    )
+
+
+def destaque(rotulo: str, valor: str, fundo: str, texto: str, icone=None) -> ft.Container:
+    return ft.Container(
+        ft.Column(
+            [
+                ft.Row(
+                    [ft.Icon(icone, size=18, color=texto), ft.Text(rotulo, color=texto)] if icone else [ft.Text(rotulo, color=texto)],
+                    spacing=6,
+                ),
+                ft.Text(valor, size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.ON_SURFACE),
+            ],
+            spacing=4,
+        ),
+        padding=16,
+        border_radius=RAIO,
+        bgcolor=fundo,
+    )
+
+
+def etiqueta(texto: str, cor: str) -> ft.Container:
+    return ft.Container(
+        ft.Text(texto, size=12, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500),
+        bgcolor=ft.Colors.with_opacity(0.22, cor),
+        border_radius=20,
+        padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+    )
 
 
 class SeletorMes(ft.Row):

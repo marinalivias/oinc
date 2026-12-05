@@ -51,7 +51,7 @@ class TelaCategorias(ft.Column):
             value=(categoria.pai_id if categoria else pai_id) or NENHUMA,
             expand=True,
         )
-        cor_inicial = categoria.cor if categoria else "#607D8B"
+        cor_inicial = categoria.cor if categoria else "#A8A0A6"
         if pai_id and not categoria:
             cor_inicial = self.repo.obter(pai_id).cor
         opcoes_cor = dict(CORES)

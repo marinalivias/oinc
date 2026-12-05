@@ -30,7 +30,7 @@ class Categoria:
     nome: str
     tipo: str = "despesa"
     pai_id: str | None = None
-    cor: str = "#607D8B"
+    cor: str = "#A8A0A6"
     id: str = field(default_factory=novo_id)
 
 

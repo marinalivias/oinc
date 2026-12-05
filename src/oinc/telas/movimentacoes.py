@@ -72,7 +72,7 @@ class FormularioMovimentacao:
 
         self.dialogo = ft.AlertDialog(
             modal=True,
-            title=ft.Text("Editar movimentacao" if mov else "Nova movimentacao"),
+            title=ft.Text("Editar lancamento" if mov else "Novo lancamento"),
             content=ft.Container(
                 ft.Column(
                     [
@@ -178,7 +178,7 @@ class TelaMovimentacoes(ft.Column):
         self.controls = [
             ft.Row(
                 [
-                    titulo("Movimentacoes"),
+                    titulo("Lancamentos"),
                     ft.FilledButton("Nova", icon=ft.Icons.ADD, on_click=lambda _: self.abrir_formulario()),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -198,14 +198,14 @@ class TelaMovimentacoes(ft.Column):
         def executar():
             self.repo.excluir(id)
             self.recarregar()
-            avisar(self._page, "Movimentacao excluida")
+            avisar(self._page, "Lancamento excluido")
 
-        confirmar(self._page, "Excluir movimentacao", "Deseja excluir essa movimentacao?", executar)
+        confirmar(self._page, "Excluir lancamento", "Deseja excluir esse lancamento?", executar)
 
     def item(self, m: dict) -> ft.ListTile:
         conta_filtrada = self.filtro_conta.value if self.filtro_conta.value != TODAS else None
         if m["tipo"] == "transferencia":
-            cor = ft.Colors.BLUE_GREY_400
+            cor = ft.Colors.OUTLINE
             icone = ft.Icons.SWAP_HORIZ
             categoria = "Transferencia"
             contas = f"{m['conta_nome']} para {m['conta_destino_nome']}"
@@ -234,7 +234,14 @@ class TelaMovimentacoes(ft.Column):
             id=m["id"],
         )
         return ft.ListTile(
-            leading=ft.CircleAvatar(content=ft.Icon(icone, color=ft.Colors.WHITE, size=18), bgcolor=cor, radius=18),
+            leading=ft.Container(
+                ft.Icon(icone, size=18, color=cor),
+                width=38,
+                height=38,
+                border_radius=12,
+                bgcolor=ft.Colors.with_opacity(0.18, cor),
+                alignment=ft.Alignment.CENTER,
+            ),
             title=ft.Text(m["descricao"] or categoria),
             subtitle=ft.Text(f"{formatar_data(m['data'])}   {categoria}   {contas}"),
             trailing=ft.Row(
@@ -265,8 +272,8 @@ class TelaMovimentacoes(ft.Column):
         receitas = sum(m["valor"] for m in movs if m["tipo"] == "receita")
         despesas = sum(m["valor"] for m in movs if m["tipo"] == "despesa")
         self.totais.value = (
-            f"{len(movs)} movimentacoes   Receitas {formatar(receitas)}   Despesas {formatar(despesas)}"
+            f"{len(movs)} lancamentos   Receitas {formatar(receitas)}   Despesas {formatar(despesas)}"
         )
         self.lista.controls = [self.item(m) for m in movs] or [
-            vazio("Nenhuma movimentacao neste mes", "Use o botao Nova para registrar um gasto ou uma entrada.")
+            vazio("Nenhum lancamento neste mes", "Use o botao Nova para registrar um gasto ou uma entrada.")
         ]

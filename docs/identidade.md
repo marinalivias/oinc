@@ -2,17 +2,25 @@
 
 O mascote e um porquinho cofrinho piscando, com uma moeda caindo na fenda da cabeca.
 
-## Cores
+## Estilo das telas
 
-| Nome | Cor | Uso |
-| --- | --- | --- |
-| Rosa porquinho | `#F4A9BB` | Mascote, destaques suaves, cor principal no modo escuro |
-| Rosa forte | `#D9577A` | Cor principal, botoes, nome do app |
-| Ameixa | `#3B2232` | Textos e fundo no modo escuro |
-| Menta | `#2FA37A` | Receitas e valores positivos |
-| Coral | `#E5654B` | Despesas e valores negativos |
-| Moeda | `#F2C14E` | Cofrinhos e metas |
-| Creme | `#FFF7F2` | Fundo no modo claro |
+Visual pastel e divertido, com cantos bem arredondados, cards brancos sobre fundo creme e destaques em tons pastel. Tem modo claro e escuro: segue o sistema e pode ser trocado pelo botao no menu lateral. A escolha fica salva.
+
+As cores ficam em `src/oinc/telas/tema.py`, como papeis do tema (primary, secondary, error...). Assim cada tela usa o papel e a cor certa aparece nos dois modos.
+
+| Papel | Claro | Escuro | Uso |
+| --- | --- | --- | --- |
+| primary | `#D9577A` | `#F4A9BB` | Botao principal |
+| primary_container | `#FBD9E2` | `#4A2634` | Card de saldo |
+| secondary | `#2E8A63` | `#8FDDB8` | Valores que entram |
+| secondary_container | `#CFEFE0` | `#1F3D31` | Card de entradas |
+| error | `#D2553F` | `#F59A85` | Valores que saem |
+| error_container | `#FFDCCF` | `#4A2A22` | Card de saidas |
+| tertiary | `#B8860B` | `#F2C14E` | Cofrinhos e metas |
+| surface | `#FFF2E8` | `#1C1519` | Fundo |
+| on_surface | `#3B2232` | `#F6E9EE` | Texto |
+
+As categorias usam tons pastel medios (lilas, laranja, azul, menta, coral...), que funcionam nos dois modos.
 
 ## Arquivos
 

@@ -11,7 +11,8 @@ Os dados ficam num banco SQLite no proprio computador. Nao tem login, servidor n
 - Contas (corrente, poupanca, dinheiro, cartao de credito, investimento) com saldo inicial
 - Categorias e subcategorias de receitas e despesas, ja com uma lista padrao
 - Registro de receitas, despesas e transferencias entre contas
-- Tela inicial com saldo atual, resumo do mes, saldo por conta e gastos por categoria
+- Tela inicial com saldo atual, entradas e saidas do mes, gastos por categoria, saldo por conta e ultimos lancamentos
+- Modo claro e escuro
 
 ## Como rodar
 
