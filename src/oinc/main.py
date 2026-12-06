@@ -12,7 +12,7 @@ from oinc.db.conexao import conectar
 from oinc.telas.cartoes import TelaCartoes
 from oinc.telas.categorias import TelaCategorias
 from oinc.telas.cofrinhos import TelaCofrinhos
-from oinc.telas.componentes import botao_inicio
+from oinc.telas.componentes import COMPACTO, botao_inicio
 from oinc.telas.contas import TelaContas
 from oinc.telas.graficos import TelaGraficos
 from oinc.telas.inicio import TelaInicio
@@ -59,6 +59,7 @@ MODOS = {"claro": ft.ThemeMode.LIGHT, "escuro": ft.ThemeMode.DARK}
 async def main(page: ft.Page):
     page.title = "Oinc"
     celular = page.platform in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS) or bool(os.getenv("OINC_CELULAR"))
+    COMPACTO["ativo"] = celular
     if not page.web and not celular:
         page.window.icon = str(Path(ASSETS) / "icon.png")
         page.window.min_width = 900

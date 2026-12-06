@@ -37,3 +37,6 @@ copyright = "Oinc"
 
 [tool.flet.app]
 path = "src"
+
+[tool.flet.android]
+adaptive_icon_background = "#FFFFFF"

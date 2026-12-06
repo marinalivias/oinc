@@ -12,6 +12,7 @@ from oinc.repositorios.contas import RepositorioContas
 from oinc.servicos.cartao import comprometido, divida
 from oinc.servicos.saldo import amanha, saldos_por_conta
 from oinc.telas.componentes import (
+    compacto,
     caixa_viva,
     ComoFunciona,
     COR_DESPESA,
@@ -66,6 +67,8 @@ class TelaContas(ft.Column):
                     ),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                wrap=compacto(),
+                run_spacing=10,
             ),
             self.resumo,
             self.grade,
@@ -123,14 +126,14 @@ class TelaContas(ft.Column):
                 ft.Column(
                     [
                         ft.Row([ft.Icon(icone_, size=18, color=cor), ft.Text(rotulo, color=cor, font_family=FONTE_SEMI)], spacing=6),
-                        ft.Text(formatar(valor), size=22, font_family=FONTE_BLACK),
-                        ft.Text(ajuda, size=11, color=cor),
+                        ft.Text(formatar(valor), size=17 if compacto() else 22, font_family=FONTE_BLACK, no_wrap=True),
+                        ft.Text(ajuda, size=11, color=cor, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
                     ],
                     spacing=2,
                 ),
                 bgcolor=fundo,
                 border_radius=RAIO,
-                padding=16,
+                padding=12 if compacto() else 16,
                 col={"xs": 6, "lg": 3},
             )
 

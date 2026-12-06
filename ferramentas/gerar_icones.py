@@ -106,6 +106,10 @@ def com_fundo(cor: str, borda: str | None = None, margem: int = 6) -> str:
     )
 
 
+def so_porco(escala: float) -> str:
+    return f'<g transform="translate({60 - 60 * escala:.2f} {60 - 52.5 * escala:.2f}) scale({escala})">{PORCO}</g>'
+
+
 def logo(cor_texto: str, fundo: str | None = None) -> str:
     fundo_svg = f'<rect width="300" height="120" rx="24" fill="{fundo}"/>' if fundo else ""
     return svg(
@@ -120,6 +124,7 @@ def logo(cor_texto: str, fundo: str | None = None) -> str:
 ARQUIVOS = {
     "icone.svg": svg(com_fundo("#FFFFFF", "#F1D5DD")),
     "icone_escuro.svg": svg(com_fundo(AMEIXA)),
+    "icone_android.svg": svg(so_porco(0.64)),
     "contorno.svg": svg(CONTORNO),
     "mascote.svg": svg(PORCO),
     "mascote_feliz.svg": svg(FELIZ),
@@ -133,6 +138,7 @@ ARQUIVOS = {
 
 PNGS = {
     "icon.png": ("icone.svg", 1024),
+    "icon_android.png": ("icone_android.svg", 1024),
     "favicon.png": ("contorno.svg", 64),
 }
 

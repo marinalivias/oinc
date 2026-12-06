@@ -25,6 +25,7 @@ from oinc.servicos.saldo import (
     saldos_por_conta,
 )
 from oinc.telas.componentes import (
+    compacto,
     caixa_viva,
     SeletorPeriodo,
     linha_clicavel,
@@ -111,6 +112,8 @@ class TelaInicio(ft.Column):
                     ),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                wrap=compacto(),
+                run_spacing=10,
             ),
             BarraRapida(page, con, self.atualizar),
             linha_filtros(self.seletor),

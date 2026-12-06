@@ -12,6 +12,7 @@ from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.rapido import interpretar
 from oinc.telas.componentes import (
+    compacto,
     caixa_viva,
     ComoFunciona,
     COR_DESPESA,
@@ -529,8 +530,11 @@ class TelaMovimentacoes(ft.Column):
             selos.append(f"{m['parcela_numero']}/{m['parcela_total']}")
         if m.get("fixa_id"):
             selos.append("Fixa")
+        if compacto():
+            detalhes = [quando if mostrar_data else "", m["categoria_nome"] if m["tipo"] != "transferencia" else contas] + selos
+            selos = []
         titulo_item = ft.Row(
-            [ft.Text(m["descricao"] or categoria, font_family=FONTE_SEMI)]
+            [ft.Text(m["descricao"] or categoria, font_family=FONTE_SEMI, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)]
             + [
                 ft.Container(
                     ft.Text(s, size=11, color=ft.Colors.ON_PRIMARY_CONTAINER),
@@ -543,10 +547,12 @@ class TelaMovimentacoes(ft.Column):
             spacing=6,
         )
         mov = mov_de(m)
+        if compacto():
+            titulo_item = titulo_item.controls[0]
         return ft.ListTile(
             leading=bolinha(nome_icone, cor),
             title=titulo_item,
-            subtitle=ft.Text(", ".join(d for d in detalhes if d)),
+            subtitle=ft.Text(", ".join(d for d in detalhes if d), max_lines=1 if compacto() else None, overflow=ft.TextOverflow.ELLIPSIS, size=12 if compacto() else None),
             trailing=ft.Row(
                 [
                     ft.Text(valor, size=15, font_family=FONTE_SEMI, color=cor_valor),
@@ -558,8 +564,10 @@ class TelaMovimentacoes(ft.Column):
                     ),
                 ],
                 tight=True,
-            ),
+            ) if not compacto() else ft.Text(valor, size=14, font_family=FONTE_SEMI, color=cor_valor),
+            content_padding=ft.Padding.symmetric(horizontal=8) if compacto() else None,
             on_click=lambda _: self.abrir_formulario(mov),
+            on_long_press=lambda _: self.excluir(m),
         )
 
     def grupo_dia(self, dia: str, movs: list[dict]) -> ft.Container:

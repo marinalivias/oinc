@@ -11,6 +11,7 @@ from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.saldo import totais_categorias
 from oinc.telas.componentes import (
+    compacto,
     estilo_segmentos,
     segmento,
     estilo_tooltip,
@@ -64,6 +65,8 @@ class TelaCategorias(ft.Column):
                     ft.FilledButton("Nova categoria", icon=ft.Icons.ADD, on_click=lambda _: self.abrir_formulario()),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                wrap=compacto(),
+                run_spacing=10,
             ),
             linha_filtros(self.tipo, self.seletor),
             self.resumo,

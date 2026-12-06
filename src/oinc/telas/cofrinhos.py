@@ -7,7 +7,7 @@ from oinc.erros import ErroValidacao
 from oinc.modelos import Cofrinho
 from oinc.repositorios.cofrinhos import RepositorioCofrinhos
 from oinc.repositorios.contas import RepositorioContas
-from oinc.telas.componentes import CORES, ICONES, CampoData, avisar, informar, realce, bolinha, confirmar, icone, titulo, vazio, ComoFunciona
+from oinc.telas.componentes import compacto, CORES, ICONES, CampoData, avisar, informar, realce, bolinha, confirmar, icone, titulo, vazio, ComoFunciona
 from oinc.telas.tema import FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar, para_centavos, para_data
 
@@ -29,6 +29,8 @@ class TelaCofrinhos(ft.Column):
                     ft.FilledButton("Novo cofrinho", icon=ft.Icons.ADD, on_click=lambda _: self.formulario()),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                wrap=compacto(),
+                run_spacing=10,
             ),
             ft.Container(
                 self.resumo,

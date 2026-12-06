@@ -4,7 +4,7 @@ import flet as ft
 import flet_charts as fc
 
 from oinc.servicos.anual import categorias_ano, historico, medias, meses_do_ano, por_metodo
-from oinc.telas.componentes import SeletorPeriodo, caixa_viva, rosca, rosca_com_legenda, bolinha, cartao, estilo_tooltip, linha_filtros, titulo, tooltip_barras, tooltip_linhas, vazio
+from oinc.telas.componentes import compacto, SeletorPeriodo, caixa_viva, rosca, rosca_com_legenda, bolinha, cartao, estilo_tooltip, linha_filtros, titulo, tooltip_barras, tooltip_linhas, vazio
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar
 
@@ -87,13 +87,13 @@ class TelaGraficos(ft.Column):
                 ft.Column(
                     [
                         ft.Row([ft.Icon(icone, size=18, color=cor), ft.Text(rotulo, color=cor, font_family=FONTE_SEMI)], spacing=6),
-                        ft.Text(valor, size=20, font_family=FONTE_BLACK),
+                        ft.Text(valor, size=16 if compacto() else 20, font_family=FONTE_BLACK, no_wrap=True),
                     ],
                     spacing=4,
                 ),
                 bgcolor=fundo,
                 border_radius=RAIO,
-                padding=16,
+                padding=12 if compacto() else 16,
                 height=92,
                 col={"xs": 6, "md": 3},
             )
@@ -124,7 +124,7 @@ class TelaGraficos(ft.Column):
                             fc.BarChartRod(
                                 from_y=0,
                                 to_y=round(valor / 100, 2),
-                                width=12,
+                                width=5 if compacto() else 12,
                                 color=cor,
                                 border_radius=3,
                                 tooltip=fc.BarChartRodTooltip(text=f"{MESES[mes - 1]}\n{nome}: {formatar(valor)}", text_style=estilo_tooltip()),
@@ -139,11 +139,11 @@ class TelaGraficos(ft.Column):
                     for mes, r in meses
                 ],
                 max_y=round(maior / 100 * 1.1, 2),
-                group_spacing=10,
+                group_spacing=6 if compacto() else 10,
                 left_axis=fc.ChartAxis(show_labels=False, label_size=0),
                 bottom_axis=fc.ChartAxis(
                     labels=[
-                        fc.ChartAxisLabel(value=mes, label=ft.Text(MESES[mes - 1][:3], size=13, color=ft.Colors.ON_SURFACE_VARIANT))
+                        fc.ChartAxisLabel(value=mes, label=ft.Text(MESES[mes - 1][:1] if compacto() else MESES[mes - 1][:3], size=12 if compacto() else 13, color=ft.Colors.ON_SURFACE_VARIANT))
                         for mes in range(1, 13)
                     ],
                     label_size=30,
@@ -210,6 +210,34 @@ class TelaGraficos(ft.Column):
             self.metodos.controls = [vazio("Sem gastos neste ano")]
 
         def linha(ano, mes, r):
+            if compacto():
+                return ft.Container(
+                    ft.Column(
+                        [
+                            ft.Row(
+                                [
+                                    ft.Text(f"{MESES[mes - 1]} {ano}", expand=True, font_family=FONTE_SEMI),
+                                    ft.Text(formatar(r.resultado, sinal=True), font_family=FONTE_BOLD, color=COR_RECEITA if r.resultado >= 0 else COR_DESPESA),
+                                    ft.Icon(ft.Icons.CHEVRON_RIGHT_ROUNDED, color=ft.Colors.ON_SURFACE_VARIANT),
+                                ],
+                                spacing=6,
+                            ),
+                            ft.Row(
+                                [
+                                    ft.Text(f"Entrou {formatar(r.receitas)}", color=COR_RECEITA, size=12),
+                                    ft.Text(f"Saiu {formatar(r.despesas)}", color=COR_DESPESA, size=12),
+                                ],
+                                spacing=12,
+                                wrap=True,
+                            ),
+                        ],
+                        spacing=2,
+                    ),
+                    padding=ft.Padding.symmetric(vertical=10, horizontal=4),
+                    border=ft.Border(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+                    on_click=lambda _: self.abrir_mes and self.abrir_mes(ano, mes),
+                    ink=True,
+                )
             return ft.Container(
                 ft.Row(
                     [

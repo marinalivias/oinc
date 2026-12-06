@@ -26,6 +26,7 @@ from oinc.servicos.planos import (
 )
 from oinc.servicos.previsao import ENTRADAS, TIPOS_AJUSTE, Ajuste, base_mensal, projetar
 from oinc.telas.componentes import (
+    compacto,
     ComoFunciona,
     Oculto,
     linha_clicavel,
@@ -68,7 +69,7 @@ def grafico_saldo(series: list[tuple[str, list, str, bool]], altura: int = 260) 
     valores = [m.saldo / 100 for _, pontos, _, _ in series for m in pontos] + [0]
     minimo, maximo = min(valores), max(valores)
     folga = max((maximo - minimo) * 0.12, 1)
-    passo = max(1, -(-len(base) // 7))
+    passo = max(1, -(-len(base) // (4 if compacto() else 7)))
 
     def linha(nome, pontos, cor, tracejado):
         return fc.LineChartData(
@@ -128,12 +129,13 @@ def numero(rotulo: str, valor: int, cor=None, col=None) -> ft.Container:
     return cartao(
         ft.Column(
             [
-                ft.Text(rotulo, size=13, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text(formatar(valor), size=22, font_family=FONTE_BLACK, color=cor, no_wrap=True),
+                ft.Text(rotulo, size=12 if compacto() else 13, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                ft.Text(formatar(valor), size=17 if compacto() else 22, font_family=FONTE_BLACK, color=cor, no_wrap=True),
             ],
             spacing=2,
         ),
-        height=96,
+        height=80 if compacto() else 96,
+        padding=12 if compacto() else 16,
         col=col or {"xs": 12, "sm": 4},
     )
 
@@ -153,6 +155,13 @@ class TelaPlanejamento(ft.Column):
             show_selected_icon=False,
             style=estilo_segmentos(),
             on_change=self.trocar_aba,
+        )
+        self.menu_abas = ft.Dropdown(
+            options=[ft.DropdownOption(key=k, text=v) for k, v in ABAS],
+            value=self.aba,
+            dense=True,
+            expand=True,
+            on_select=self.escolher_aba,
         )
         self.horizonte = ft.SegmentedButton(
             segments=[segmento("3", "3 meses"), segmento("6", "6 meses"), segmento("12", "12 meses")],
@@ -222,7 +231,7 @@ class TelaPlanejamento(ft.Column):
         self.corpo = ft.Column(spacing=16)
         self.controls = [
             titulo("Planejamento"),
-            ft.Row([self.abas], scroll=ft.ScrollMode.AUTO),
+            ft.Row([self.menu_abas]) if compacto() else ft.Row([self.abas], scroll=ft.ScrollMode.AUTO),
             self.corpo,
         ]
 
@@ -250,9 +259,14 @@ class TelaPlanejamento(ft.Column):
         self.aba = self.abas.selected[0]
         self.lembrar("plan_aba", self.aba)
 
+    def escolher_aba(self, _):
+        self.abas.selected = [self.menu_abas.value]
+        self.trocar_aba(None)
+
     def abrir_aba(self, aba: str) -> None:
         self.aba = aba
         self.abas.selected = [aba]
+        self.menu_abas.value = aba
         preferencias.salvar("plan_aba", aba)
 
     def ver_categoria(self, item) -> None:
@@ -890,6 +904,8 @@ class TelaPlanejamento(ft.Column):
                     ft.FilledButton("Nova conta fixa", icon=ft.Icons.ADD, on_click=lambda _: self.formulario_fixa()),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                wrap=compacto(),
+                run_spacing=10,
             ),
             cartao(
                 ft.Column([linha(f) for f in fixas], spacing=0)

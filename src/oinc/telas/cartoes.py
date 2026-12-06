@@ -9,6 +9,7 @@ from oinc.modelos import Conta
 from oinc.repositorios.contas import RepositorioContas
 from oinc.servicos import cartao as servico
 from oinc.telas.componentes import (
+    compacto,
     caixa_viva,
     confirmar,
     estilo_tooltip,
@@ -57,13 +58,15 @@ class TelaCartoes(ft.Column):
         self.cartao_id: str | None = None
         self.ano = self.mes = None
         self.escolha = ft.Row(spacing=8, wrap=True)
-        self.navegador = Navegador(self.mover, largura=260, anterior="Fatura anterior", proximo="Próxima fatura")
+        self.navegador = Navegador(self.mover, largura=190 if compacto() else 260, anterior="Fatura anterior", proximo="Próxima fatura")
         self.rotulo = self.navegador.rotulo
         self.corpo = ft.Column(spacing=14)
         self.controls = [
             ft.Row(
                 [titulo("Cartões"), ft.FilledButton("Novo cartão", icon=ft.Icons.ADD, on_click=lambda _: self.formulario())],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                wrap=compacto(),
+                run_spacing=10,
             ),
             self.escolha,
             linha_filtros(self.navegador),
@@ -164,8 +167,8 @@ class TelaCartoes(ft.Column):
                     ft.Text(formatar(f.total), size=34, font_family=FONTE_BLACK),
                     ft.Text(prazo, color=ft.Colors.ON_PRIMARY_CONTAINER),
                     ft.Text(f"Pago: {formatar(f.pago)}", size=12, color=ft.Colors.ON_PRIMARY_CONTAINER, visible=f.pago > 0),
-                    ft.Row(botoes),
-                    ft.Container(expand=True),
+                    ft.Row(botoes, wrap=True, spacing=4, run_spacing=4),
+                    ft.Container(height=8) if compacto() else ft.Container(expand=True),
                     *self.bloco_limite(c),
                 ],
                 spacing=6,
@@ -173,7 +176,7 @@ class TelaCartoes(ft.Column):
             bgcolor=ft.Colors.PRIMARY_CONTAINER,
             border_radius=RAIO + 4,
             padding=18,
-            height=320,
+            height=None if compacto() else 320,
             col={"md": 7},
         )
         return ft.ResponsiveRow([principal, self.cartao_faturas(c, f)], spacing=12, run_spacing=12)
@@ -219,7 +222,7 @@ class TelaCartoes(ft.Column):
                         fc.BarChartRod(
                             from_y=0,
                             to_y=round(max(h.total, 0) / 100, 2),
-                            width=16,
+                            width=10 if compacto() else 16,
                             color=ft.Colors.PRIMARY if (h.ano, h.mes) == (f.ano, f.mes) else (
                                 ft.Colors.with_opacity(0.35, ft.Colors.PRIMARY) if i > 5 else ft.Colors.with_opacity(0.6, ft.Colors.PRIMARY)
                             ),
@@ -234,7 +237,7 @@ class TelaCartoes(ft.Column):
             left_axis=fc.ChartAxis(show_labels=False, label_size=0),
             bottom_axis=fc.ChartAxis(
                 labels=[
-                    fc.ChartAxisLabel(value=i, label=ft.Text(MESES[h.mes - 1][:3], size=13, color=ft.Colors.ON_SURFACE_VARIANT))
+                    fc.ChartAxisLabel(value=i, label=ft.Text(MESES[h.mes - 1][:1] if compacto() else MESES[h.mes - 1][:3], size=12 if compacto() else 13, color=ft.Colors.ON_SURFACE_VARIANT))
                     for i, h in enumerate(historico)
                 ],
                 label_size=30,

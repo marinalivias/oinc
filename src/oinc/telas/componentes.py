@@ -301,6 +301,12 @@ def seletor_arquivos(page: ft.Page) -> ft.FilePicker:
 
 
 ALTURA_FILTRO = 44
+COMPACTO = {"ativo": False}
+
+
+def compacto() -> bool:
+    return COMPACTO["ativo"]
+
 
 
 def pilula(conteudo: ft.Control, **kwargs) -> ft.Container:
