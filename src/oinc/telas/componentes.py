@@ -171,11 +171,11 @@ def vazio(texto: str, detalhe: str = "") -> ft.Container:
 
 
 BORDA = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
-BORDA_ACESA = ft.Border.all(1, ft.Colors.with_opacity(0.55, ft.Colors.PRIMARY))
-SOMBRA = [ft.BoxShadow(blur_radius=18, spread_radius=-6, offset=ft.Offset(0, 6), color=ft.Colors.with_opacity(0.28, ft.Colors.SHADOW))]
+BORDA_ACESA = ft.Border.all(1, ft.Colors.with_opacity(0.35, ft.Colors.PRIMARY))
+SOMBRA = [ft.BoxShadow(blur_radius=24, spread_radius=-8, offset=ft.Offset(0, 10), color=ft.Colors.with_opacity(0.35, ft.Colors.SHADOW))]
 
 
-RAIO_LUZ = 170
+RAIO_LUZ = 240
 
 
 def vivo(container: ft.Container, borda: bool = True) -> ft.Container:
@@ -188,17 +188,24 @@ def vivo(container: ft.Container, borda: bool = True) -> ft.Container:
         top=-RAIO_LUZ * 2,
         border_radius=RAIO_LUZ,
         gradient=ft.RadialGradient(
-            colors=[ft.Colors.with_opacity(0.24, ft.Colors.PRIMARY), ft.Colors.with_opacity(0.0, ft.Colors.PRIMARY)],
+            colors=[
+                ft.Colors.with_opacity(0.11, ft.Colors.PRIMARY),
+                ft.Colors.with_opacity(0.06, ft.Colors.PRIMARY),
+                ft.Colors.with_opacity(0.02, ft.Colors.PRIMARY),
+                ft.Colors.with_opacity(0.0, ft.Colors.PRIMARY),
+            ],
+            stops=[0.0, 0.35, 0.7, 1.0],
         ),
         opacity=0,
         ignore_interactions=True,
-        animate_opacity=ft.Animation(260, ft.AnimationCurve.EASE_OUT),
-        animate_position=ft.Animation(140, ft.AnimationCurve.EASE_OUT),
+        animate_opacity=ft.Animation(380, ft.AnimationCurve.EASE_OUT),
+        animate_position=ft.Animation(260, ft.AnimationCurve.EASE_OUT_CUBIC),
     )
     interno = ft.Container(container.content, padding=container.padding)
     container.padding = 0
     container.clip_behavior = ft.ClipBehavior.ANTI_ALIAS
-    container.animate = ft.Animation(200, ft.AnimationCurve.EASE_OUT)
+    container.animate = ft.Animation(220, ft.AnimationCurve.EASE_OUT)
+    container.animate_scale = ft.Animation(220, ft.AnimationCurve.EASE_OUT_CUBIC)
 
     def mover(e) -> None:
         if e.local_position is None:
@@ -212,6 +219,7 @@ def vivo(container: ft.Container, borda: bool = True) -> ft.Container:
             luz.left = e.local_position.x - RAIO_LUZ
             luz.top = e.local_position.y - RAIO_LUZ
         luz.opacity = 1
+        container.scale = 1.015
         container.shadow = SOMBRA
         if borda:
             container.border = BORDA_ACESA
@@ -219,6 +227,7 @@ def vivo(container: ft.Container, borda: bool = True) -> ft.Container:
 
     def sair(_) -> None:
         luz.opacity = 0
+        container.scale = 1
         container.shadow = None
         if borda:
             container.border = BORDA
