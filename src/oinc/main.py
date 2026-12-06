@@ -205,52 +205,38 @@ async def main(page: ft.Page):
     troca = ft.AnimatedSwitcher(
         ft.Container(),
         transition=ft.AnimatedSwitcherTransition.FADE,
-        duration=DURACAO,
-        reverse_duration=DURACAO // 3,
-        switch_in_curve=ft.AnimationCurve.EASE_OUT_CUBIC,
-        switch_out_curve=ft.AnimationCurve.EASE_IN,
+        duration=40,
+        reverse_duration=40,
         expand=True,
     )
     area = ft.Container(troca, expand=True, padding=ft.Padding.only(left=20, right=24, top=18, bottom=16))
     trocas = {"n": 0}
 
-    def blocos(tela) -> list:
-        return [c for c in getattr(tela, "controls", [])[:12] if c.visible is not False]
-
-    def preparar_cascata(tela) -> list:
-        filhos = blocos(tela)
-        for filho in filhos:
-            filho.animate_opacity = ft.Animation(int(DURACAO * 1.1), ft.AnimationCurve.EASE_OUT)
-            filho.animate_offset = ft.Animation(int(DURACAO * 1.4), ft.AnimationCurve.EASE_OUT_CUBIC)
-            filho.opacity = 0
-            filho.offset = ft.Offset(0, 0.12)
-        return filhos
-
-    async def cascata(conteudo: ft.Container, filhos: list) -> None:
-        await asyncio.sleep(0.03)
+    async def subir(conteudo: ft.Container) -> None:
+        await asyncio.sleep(0.02)
         conteudo.offset = ft.Offset(0, 0)
+        conteudo.opacity = 1
         conteudo.update()
-        for filho in filhos:
-            filho.opacity = 1
-            filho.offset = ft.Offset(0, 0)
-            filho.update()
-            await asyncio.sleep(DURACAO / 1000 / 10)
+
+    def nova_tela(tela, chave: str) -> ft.Container:
+        return ft.Container(
+            tela,
+            expand=True,
+            key=chave,
+            offset=ft.Offset(0, 0.03),
+            opacity=0.0,
+            animate_offset=ft.Animation(int(DURACAO * 1.3), ft.AnimationCurve.EASE_OUT_CUBIC),
+            animate_opacity=ft.Animation(DURACAO, ft.AnimationCurve.EASE_OUT),
+        )
 
     def mostrar(indice: int) -> None:
         tela = telas[indice]
         tela.recarregar()
         trocas["n"] += 1
-        filhos = preparar_cascata(tela)
-        conteudo = ft.Container(
-            tela,
-            expand=True,
-            key=f"tela-{indice}-{trocas['n']}",
-            offset=ft.Offset(0, 0.02),
-            animate_offset=ft.Animation(int(DURACAO * 1.2), ft.AnimationCurve.EASE_OUT_CUBIC),
-        )
+        conteudo = nova_tela(tela, f"tela-{indice}-{trocas['n']}")
         troca.content = conteudo
         page.update()
-        page.run_task(cascata, conteudo, filhos)
+        page.run_task(subir, conteudo)
 
     def escuro() -> bool:
         if page.theme_mode == ft.ThemeMode.SYSTEM:
@@ -301,13 +287,12 @@ async def main(page: ft.Page):
         )
         layout = ft.Row([trilho, area], expand=True, spacing=0)
     telas[0].recarregar()
-    filhos_iniciais = preparar_cascata(telas[0])
-    conteudo_inicial = ft.Container(telas[0], expand=True, key="tela-0")
+    conteudo_inicial = nova_tela(telas[0], "tela-0")
     troca.content = conteudo_inicial
     await asyncio.sleep(max(0.0, 0.55 * FATOR - (time.monotonic() - inicio_carga)))
     raiz.content = layout
     page.update()
-    page.run_task(cascata, conteudo_inicial, filhos_iniciais)
+    page.run_task(subir, conteudo_inicial)
 
 
 def executar():
