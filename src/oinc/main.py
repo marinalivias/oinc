@@ -219,8 +219,10 @@ async def main(page: ft.Page):
     ESCONDIDA = ft.Offset(0, 0.025)
 
     def camada(tela) -> ft.Container:
+        tela.scroll = None
+        tela.expand = False
         return ft.Container(
-            tela,
+            ft.Column([ft.Container(tela, padding=ft.Padding.symmetric(horizontal=12, vertical=10))], scroll=ft.ScrollMode.AUTO, expand=True),
             left=0,
             right=0,
             top=0,
@@ -234,7 +236,7 @@ async def main(page: ft.Page):
 
     camadas = [camada(t) for t in telas]
     pilha = ft.Stack(camadas, expand=True)
-    margem = ft.Padding.only(left=12, right=12, top=8, bottom=8) if celular else ft.Padding.only(left=20, right=24, top=18, bottom=16)
+    margem = ft.Padding.all(0) if celular else ft.Padding.only(left=8, right=12, top=8, bottom=6)
     area = ft.Container(pilha, expand=True, padding=margem)
     versoes: dict[int, tuple] = {}
     atual = {"indice": None}

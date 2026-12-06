@@ -550,3 +550,49 @@ class Oculto(ft.Column):
 
 def caixa_viva(*args, **kwargs) -> ft.Container:
     return vivo(ft.Container(*args, **kwargs), borda=False)
+
+
+def rosca(fatias: list[tuple[int, str]], total: str, detalhe: str = "", tamanho: int = 210) -> ft.Control:
+    import flet_charts as fc
+
+    return ft.Stack(
+        [
+            fc.PieChart(
+                sections=[fc.PieChartSection(valor, color=cor, radius=30) for valor, cor in fatias if valor > 0],
+                center_space_radius=tamanho / 2 - 38,
+                sections_space=2,
+                start_degree_offset=-90,
+            ),
+            ft.Container(
+                ft.Column(
+                    [
+                        ft.Text("Total", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                        ft.Text(total, size=18, font_family=FONTE_BOLD),
+                        ft.Text(detalhe, size=12, color=ft.Colors.ON_SURFACE_VARIANT, visible=bool(detalhe)),
+                    ],
+                    spacing=0,
+                    tight=True,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+                alignment=ft.Alignment.CENTER,
+            ),
+        ],
+        width=tamanho,
+        height=tamanho,
+    )
+
+
+def rosca_com_legenda(grafico: ft.Control, legenda: list[ft.Control]) -> ft.Container:
+    return ft.Container(
+        ft.ResponsiveRow(
+            [
+                ft.Container(grafico, alignment=ft.Alignment.CENTER, col={"xs": 12, "lg": 5}),
+                ft.Container(ft.Column(legenda, spacing=12, tight=True), alignment=ft.Alignment.CENTER_LEFT, col={"xs": 12, "lg": 7}),
+            ],
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=16,
+            run_spacing=12,
+        ),
+        alignment=ft.Alignment.CENTER,
+        expand=True,
+    )

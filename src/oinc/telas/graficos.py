@@ -4,7 +4,7 @@ import flet as ft
 import flet_charts as fc
 
 from oinc.servicos.anual import categorias_ano, historico, medias, meses_do_ano, por_metodo
-from oinc.telas.componentes import SeletorPeriodo, caixa_viva, bolinha, cartao, estilo_tooltip, linha_filtros, titulo, tooltip_barras, tooltip_linhas, vazio
+from oinc.telas.componentes import SeletorPeriodo, caixa_viva, rosca, rosca_com_legenda, bolinha, cartao, estilo_tooltip, linha_filtros, titulo, tooltip_barras, tooltip_linhas, vazio
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar
 
@@ -25,7 +25,7 @@ class TelaGraficos(ft.Column):
         self.medias = ft.ResponsiveRow(spacing=12, run_spacing=12)
         self.barras = ft.Container(height=230)
         self.categorias = ft.Column(spacing=8)
-        self.metodos = ft.ResponsiveRow(spacing=16, run_spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER, expand=True)
+        self.metodos = ft.Column(expand=True)
         self.historico = ft.Column(spacing=0)
         self.controls = [
             titulo("Gráficos"),
@@ -185,59 +185,26 @@ class TelaGraficos(ft.Column):
         metodos = por_metodo(self.con, f"{self.ano}-01-01", f"{self.ano + 1}-01-01")
         soma = sum(v for _, v in metodos) or 1
         if metodos:
-            self.metodos.controls = [
-                ft.Container(
-                    ft.Stack(
-                        [
-                            fc.PieChart(
-                                sections=[
-                                    fc.PieChartSection(v, color=CORES_METODO[i % len(CORES_METODO)], radius=38)
-                                    for i, (_, v) in enumerate(metodos)
-                                ],
-                                center_space_radius=74,
-                                sections_space=3,
-                            ),
-                            ft.Container(
-                                ft.Column(
-                                    [
-                                        ft.Text("Total", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
-                                        ft.Text(formatar(soma), size=18, font_family=FONTE_BLACK),
-                                    ],
-                                    spacing=0,
-                                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                                    tight=True,
-                                ),
-                                alignment=ft.Alignment.CENTER,
-                            ),
-                        ],
-                        width=230,
-                        height=230,
-                    ),
-                    alignment=ft.Alignment.CENTER,
-                    col={"xs": 12, "lg": 6},
-                ),
-                ft.Column(
+            legenda = [
+                ft.Row(
                     [
-                        ft.Row(
+                        ft.Container(width=14, height=14, border_radius=7, bgcolor=CORES_METODO[i % len(CORES_METODO)]),
+                        ft.Text(nome, size=15, expand=True, font_family=FONTE_SEMI),
+                        ft.Column(
                             [
-                                ft.Container(width=14, height=14, border_radius=7, bgcolor=CORES_METODO[i % len(CORES_METODO)]),
-                                ft.Text(nome, size=15, expand=True, font_family=FONTE_SEMI),
-                                ft.Column(
-                                    [
-                                        ft.Text(formatar(v), size=14, font_family=FONTE_BOLD),
-                                        ft.Text(f"{v * 100 / soma:.0f}%", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                                    ],
-                                    spacing=0,
-                                    horizontal_alignment=ft.CrossAxisAlignment.END,
-                                ),
+                                ft.Text(formatar(v), size=14, font_family=FONTE_BOLD),
+                                ft.Text(f"{v * 100 / soma:.0f}%", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                             ],
-                            spacing=10,
-                        )
-                        for i, (nome, v) in enumerate(metodos)
+                            spacing=0,
+                            horizontal_alignment=ft.CrossAxisAlignment.END,
+                        ),
                     ],
-                    spacing=14,
-                    col={"xs": 12, "lg": 6},
-                ),
+                    spacing=10,
+                )
+                for i, (nome, v) in enumerate(metodos)
+            ]
+            self.metodos.controls = [
+                rosca_com_legenda(rosca([(v, CORES_METODO[i % len(CORES_METODO)]) for i, (_, v) in enumerate(metodos)], formatar(soma)), legenda)
             ]
         else:
             self.metodos.controls = [vazio("Sem gastos neste ano")]

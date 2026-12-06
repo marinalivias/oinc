@@ -143,23 +143,30 @@ class TelaPlanejamento(ft.Column):
         self._page = page
         self.con = con
         self.fixas_repo = RepositorioContasFixas(con)
-        self.aba = "previsao"
+        salvas = preferencias.ler()
+        self.aba = salvas.get("plan_aba") if salvas.get("plan_aba") in dict(ABAS) else "previsao"
         self.abas = ft.SegmentedButton(
             segments=[segmento(k, v) for k, v in ABAS],
-            selected=["previsao"],
+            selected=[self.aba],
             show_selected_icon=False,
             style=estilo_segmentos(),
             on_change=self.trocar_aba,
         )
         self.horizonte = ft.SegmentedButton(
             segments=[segmento("3", "3 meses"), segmento("6", "6 meses"), segmento("12", "12 meses")],
-            selected=["6"],
+            selected=[salvas.get("plan_horizonte") or "6"] if not salvas.get("plan_ate") else [],
             allow_empty_selection=True,
             show_selected_icon=False,
             style=estilo_segmentos(),
             on_change=self.mudar_horizonte,
         )
         self.meses_livre: int | None = None
+        ate = salvas.get("plan_ate")
+        if ate and meses_ate(*map(int, ate.split("-"))) > 0:
+            self.meses_livre = meses_ate(*map(int, ate.split("-")))
+        elif ate:
+            ate = None
+            self.horizonte.selected = ["6"]
         self.ate_quando = ft.Dropdown(
             options=opcoes_meses(60, 1),
             hint_text="Outro mês",
@@ -168,10 +175,19 @@ class TelaPlanejamento(ft.Column):
             dense=True,
             content_padding=ft.Padding.symmetric(horizontal=12, vertical=10),
             on_select=self.escolher_ate,
+            value=ate,
             **estilo_filtro(),
         )
-        self.cofrinhos = ft.Switch(label="Somar o dinheiro dos cofrinhos", value=True, on_change=lambda _: self.atualizar())
-        self.extras = ft.Switch(label="Contar entradas extras", value=False, on_change=lambda _: self.atualizar())
+        self.cofrinhos = ft.Switch(
+            label="Somar o dinheiro dos cofrinhos",
+            value=salvas.get("plan_cofrinhos", True),
+            on_change=lambda e: self.lembrar("plan_cofrinhos", e.control.value),
+        )
+        self.extras = ft.Switch(
+            label="Contar entradas extras",
+            value=salvas.get("plan_extras", False),
+            on_change=lambda e: self.lembrar("plan_extras", e.control.value),
+        )
         self.renda = ft.TextField(
             label="Salário por mês",
             prefix=ft.Text("R$ "),
@@ -181,6 +197,20 @@ class TelaPlanejamento(ft.Column):
             on_blur=self.salvar_renda,
         )
         self.ajuda_renda = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.ajustes_previsao = Oculto(ft.Column(
+            [
+                ft.Row(
+                    [
+                        ft.Column([self.renda, ft.Row([self.ajuda_renda, ft.TextButton("Usar a média", on_click=self.usar_media)], spacing=4)], spacing=2),
+                        ft.Column([self.extras, self.cofrinhos], spacing=0),
+                    ],
+                    spacing=24,
+                    wrap=True,
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                ),
+            ],
+            spacing=8,
+        ), "Ajustar a previsão")
         self.mostrar_cenarios: set[str] = set()
         self.compra_valor = ft.TextField(label="Valor", prefix=ft.Text("R$ "), expand=True, on_submit=self.calcular_compra)
         self.compra_parcelas = ft.TextField(
@@ -194,12 +224,17 @@ class TelaPlanejamento(ft.Column):
             self.corpo,
         ]
 
+    def lembrar(self, chave: str, valor) -> None:
+        preferencias.salvar(chave, valor)
+        self.atualizar()
+
     def mudar_horizonte(self, _):
         if not self.horizonte.selected:
             self.horizonte.selected = ["6"]
         self.meses_livre = None
         self.ate_quando.value = None
-        self.atualizar()
+        preferencias.salvar("plan_ate", None)
+        self.lembrar("plan_horizonte", self.horizonte.selected[0])
 
     def escolher_ate(self, _):
         if not self.ate_quando.value:
@@ -207,11 +242,11 @@ class TelaPlanejamento(ft.Column):
         ano, mes = map(int, self.ate_quando.value.split("-"))
         self.meses_livre = meses_ate(ano, mes)
         self.horizonte.selected = []
-        self.atualizar()
+        self.lembrar("plan_ate", self.ate_quando.value)
 
     def trocar_aba(self, _):
         self.aba = self.abas.selected[0]
-        self.atualizar()
+        self.lembrar("plan_aba", self.aba)
 
     def atualizar(self, *_):
         self.recarregar()
@@ -278,20 +313,6 @@ class TelaPlanejamento(ft.Column):
             if base.meses
             else "Ainda não há meses anteriores para tirar uma média. A previsão melhora conforme você registra os gastos."
         )
-        ajustes = ft.Column(
-            [
-                ft.Row(
-                    [
-                        ft.Column([self.renda, ft.Row([self.ajuda_renda, ft.TextButton("Usar a média", on_click=self.usar_media)], spacing=4)], spacing=2),
-                        ft.Column([self.extras, self.cofrinhos], spacing=0),
-                    ],
-                    spacing=24,
-                    wrap=True,
-                    vertical_alignment=ft.CrossAxisAlignment.START,
-                ),
-            ],
-            spacing=8,
-        )
         return [
             linha_filtros(self.horizonte, self.ate_quando),
             ft.ResponsiveRow(
@@ -309,7 +330,7 @@ class TelaPlanejamento(ft.Column):
                         ft.Text(frase, size=15, font_family=FONTE_SEMI, color=COR_DESPESA if negativo else None),
                         grafico_saldo([("Previsão", previstos, ft.Colors.PRIMARY, False)]),
                         ft.Row(
-                            [Oculto(ajustes, "Ajustar a previsão"), ComoFunciona(explicacao, "Como é calculada?")],
+                            [self.ajustes_previsao, ComoFunciona(explicacao, "Como é calculada?")],
                             spacing=8,
                             wrap=True,
                             vertical_alignment=ft.CrossAxisAlignment.START,

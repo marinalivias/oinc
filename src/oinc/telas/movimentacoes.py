@@ -3,6 +3,8 @@ from datetime import date
 
 import flet as ft
 
+from oinc import preferencias
+
 from oinc.erros import ErroValidacao
 from oinc.modelos import METODOS, Movimentacao
 from oinc.repositorios.categorias import RepositorioCategorias
@@ -374,8 +376,8 @@ class TelaMovimentacoes(ft.Column):
             dense=True,
             content_padding=ft.Padding.symmetric(horizontal=12, vertical=10),
             **estilo_filtro(),
-            value=TODAS,
-            on_select=lambda _: self.atualizar(),
+            value=preferencias.ler().get("lanc_conta") or TODAS,
+            on_select=self.mudar_conta,
         )
         self.busca = ft.TextField(
             hint_text="Buscar em todos os meses (ex.: vendinha)",
@@ -418,6 +420,10 @@ class TelaMovimentacoes(ft.Column):
     def atualizar(self, *_):
         self.recarregar()
         self._page.update()
+
+    def mudar_conta(self, _):
+        preferencias.salvar("lanc_conta", None if self.filtro_conta.value == TODAS else self.filtro_conta.value)
+        self.atualizar()
 
     def abrir_formulario(self, mov: Movimentacao | None = None) -> None:
         if not RepositorioContas(self.con).listar():

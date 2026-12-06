@@ -5,6 +5,8 @@ from datetime import date, datetime
 import flet as ft
 import flet_charts as fc
 
+from oinc import preferencias
+
 from oinc.erros import ErroValidacao
 from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
@@ -26,6 +28,8 @@ from oinc.telas.componentes import (
     caixa_viva,
     SeletorPeriodo,
     linha_filtros,
+    rosca,
+    rosca_com_legenda,
     avisar,
     bolinha,
     cartao,
@@ -81,6 +85,7 @@ class TelaInicio(ft.Column):
         self._page = page
         self.con = con
         self.seletor = SeletorPeriodo(lambda *_: self.atualizar(), modos=("mes", "ano"))
+        self.seletor.usar_modo(preferencias.ler().get("inicio_modo") or "mes")
         self.titulo_contas = subtitulo("Contas do mês")
         self.saudacao = ft.Text(size=28, font_family=FONTE_BLACK)
         self.data = ft.Text(color=ft.Colors.ON_SURFACE_VARIANT)
@@ -122,6 +127,9 @@ class TelaInicio(ft.Column):
         return self.seletor.por_ano()
 
     def atualizar(self, *_) -> None:
+        modo = "ano" if self.por_ano() else "mes"
+        if preferencias.ler().get("inicio_modo", "mes") != modo:
+            preferencias.salvar("inicio_modo", modo)
         self.recarregar()
         self._page.update()
 
@@ -433,38 +441,10 @@ class TelaInicio(ft.Column):
         else:
             principais = gastos[:7]
             resto = gastos[7:]
-            secoes = [
-                fc.PieChartSection(
-                    g.total,
-                    color=g.cor,
-                    radius=26,
-                    title=f"{g.total * 100 / total:.0f}%" if g.total / total >= 0.08 else "",
-                    title_style=ft.TextStyle(size=13, color=ft.Colors.WHITE, font_family=FONTE_BOLD),
-                )
-                for g in principais
-            ]
+            fatias = [(g.total, g.cor) for g in principais]
             if resto:
-                secoes.append(fc.PieChartSection(sum(g.total for g in resto), color=ft.Colors.OUTLINE, radius=26))
-            rosca = ft.Stack(
-                [
-                    fc.PieChart(sections=secoes, center_space_radius=54, sections_space=2, start_degree_offset=-90),
-                    ft.Container(
-                        ft.Column(
-                            [
-                                ft.Text("Total", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                                ft.Text(formatar(total), size=15, font_family=FONTE_BLACK),
-                                ft.Text(f"{len(gastos)} categorias", size=11, color=ft.Colors.ON_SURFACE_VARIANT),
-                            ],
-                            spacing=0,
-                            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                            alignment=ft.MainAxisAlignment.CENTER,
-                        ),
-                        alignment=ft.Alignment.CENTER,
-                    ),
-                ],
-                width=180,
-                height=180,
-            )
+                fatias.append((sum(g.total for g in resto), "#A8A0A6"))
+            grafico_rosca = rosca(fatias, formatar(total), f"{len(gastos)} categorias")
 
             def variacao(g):
                 if not antes:
@@ -517,14 +497,7 @@ class TelaInicio(ft.Column):
                         color=ft.Colors.ON_SURFACE_VARIANT,
                     )
                 )
-            corpo = ft.ResponsiveRow(
-                [
-                    ft.Container(rosca, alignment=ft.Alignment.CENTER, col={"xs": 12, "lg": 5}),
-                    ft.Container(ft.Column(linhas, spacing=8), col={"xs": 12, "lg": 7}),
-                ],
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=12,
-            )
+            corpo = rosca_com_legenda(grafico_rosca, linhas)
         cabecalho = ft.Row(
             [
                 subtitulo("Para onde foi"),
@@ -532,7 +505,7 @@ class TelaInicio(ft.Column):
             ],
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         )
-        return cartao(ft.Column([cabecalho, corpo], spacing=10, scroll=ft.ScrollMode.AUTO), height=ALTURA_GRAFICOS, col={"md": 6})
+        return cartao(ft.Column([cabecalho, corpo], spacing=10), height=ALTURA_GRAFICOS, col={"md": 6})
 
     def cartao_meses(self, ano: int) -> ft.Container:
         por_mes = gastos_por_mes(self.con, ano)

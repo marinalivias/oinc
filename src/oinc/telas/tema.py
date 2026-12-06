@@ -4,7 +4,7 @@ ROSA = "#F4A9BB"
 ROSA_FORTE = "#D9577A"
 AMEIXA = "#3B2232"
 MOEDA = "#F2C14E"
-FUNDO_CLARO = "#FFF2E8"
+FUNDO_CLARO = "#F6ECE6"
 FUNDO_ESCURO = "#1C1519"
 RAIO = 18
 
@@ -61,14 +61,14 @@ def tema_claro() -> ft.Theme:
             on_error_container="#8F4630",
             surface=FUNDO_CLARO,
             on_surface=AMEIXA,
-            on_surface_variant="#8B7380",
-            surface_container_lowest="#FFFFFF",
-            surface_container_low="#FFFFFF",
-            surface_container="#FFF1E8",
-            surface_container_high="#FFFFFF",
-            surface_container_highest="#F6E9EE",
-            outline="#D9C6CE",
-            outline_variant="#F1E3E8",
+            on_surface_variant="#6E5864",
+            surface_container_lowest="#FFFCFA",
+            surface_container_low="#FFF9F5",
+            surface_container="#F9EFE9",
+            surface_container_high="#FFF6F1",
+            surface_container_highest="#EEE0E6",
+            outline="#C9B2BC",
+            outline_variant="#E5D2D9",
             inverse_surface=AMEIXA,
             on_inverse_surface="#FFF2E8",
         ),
