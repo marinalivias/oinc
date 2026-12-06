@@ -121,6 +121,9 @@ MIGRACOES = [
     """
     ALTER TABLE cofrinho ADD COLUMN contar_no_saldo INTEGER NOT NULL DEFAULT 0;
     """,
+    """
+    ALTER TABLE cofrinho_movimento ADD COLUMN afeta_conta INTEGER NOT NULL DEFAULT 1;
+    """,
 ]
 
 

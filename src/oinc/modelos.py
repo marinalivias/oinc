@@ -110,4 +110,5 @@ class MovimentoCofrinho:
     valor: int
     data: str
     origem_id: str | None = None
+    afeta_conta: int = 1
     id: str = field(default_factory=novo_id)

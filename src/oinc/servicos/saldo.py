@@ -46,7 +46,7 @@ def saldos_por_conta(con: sqlite3.Connection, ate: str | None = None) -> dict[st
                + COALESCE((SELECT SUM(m.valor) FROM movimentacao m
                            WHERE m.excluido = 0 AND m.tipo = 'transferencia' AND m.conta_destino_id = c.id {filtro_data}), 0)
                - COALESCE((SELECT SUM(m.valor) FROM cofrinho_movimento m
-                           WHERE m.excluido = 0 AND m.conta_id = c.id {filtro_data}), 0)
+                           WHERE m.excluido = 0 AND m.afeta_conta = 1 AND m.conta_id = c.id {filtro_data}), 0)
                AS saldo
         FROM conta c
         WHERE c.excluido = 0
@@ -90,7 +90,7 @@ def resumo_mes(con: sqlite3.Connection, ano: int, mes: int) -> ResumoMes:
         (inicio, fim),
     ).fetchone()
     guardado = con.execute(
-        "SELECT COALESCE(SUM(valor), 0) FROM cofrinho_movimento WHERE excluido = 0 AND data >= ? AND data < ?",
+        "SELECT COALESCE(SUM(valor), 0) FROM cofrinho_movimento WHERE excluido = 0 AND afeta_conta = 1 AND data >= ? AND data < ?",
         (inicio, fim),
     ).fetchone()[0]
     return ResumoMes(linha["receitas"], linha["despesas"], guardado)
@@ -159,7 +159,7 @@ def evolucao_saldo(con: sqlite3.Connection, ano: int, mes: int, ate_dia: int) ->
         l["dia"]: l["total"]
         for l in con.execute(
             "SELECT CAST(substr(data, 9, 2) AS INTEGER) AS dia, SUM(valor) AS total FROM cofrinho_movimento "
-            "WHERE excluido = 0 AND data >= ? AND data < ? "
+            "WHERE excluido = 0 AND afeta_conta = 1 AND data >= ? AND data < ? "
             "AND cofrinho_id NOT IN (SELECT id FROM cofrinho WHERE contar_no_saldo = 1) GROUP BY dia",
             intervalo_mes(ano, mes),
         ).fetchall()

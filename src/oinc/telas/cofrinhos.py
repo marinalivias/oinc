@@ -141,9 +141,26 @@ class TelaCofrinhos(ft.Column):
         conta = ft.Dropdown(
             label="Sai da conta" if sinal > 0 else "Volta para a conta",
             options=[ft.DropdownOption(key=x.id, text=x.nome) for x in contas],
-            value=contas[0].id,
+            value=self.repo.conta_usual(c.id) or contas[0].id,
             expand=True,
         )
+        mexer = ft.Switch(
+            label="Tirar da conta" if sinal > 0 else "Devolver para a conta",
+            value=True,
+        )
+        explicacao = ft.Text(
+            "Desligue para só registrar o valor no cofrinho, sem mudar o saldo das contas "
+            "(por exemplo, dinheiro que já estava guardado em outro lugar ou que você gastou direto da caixinha).",
+            size=12,
+            color=ft.Colors.ON_SURFACE_VARIANT,
+        )
+        linha_conta = ft.Row([conta])
+
+        def mudar(_):
+            linha_conta.visible = bool(mexer.value)
+            dialogo.update()
+
+        mexer.on_change = mudar
 
         def salvar(_):
             try:
@@ -154,7 +171,7 @@ class TelaCofrinhos(ft.Column):
                 dialogo.update()
                 return
             try:
-                self.repo.movimentar(c.id, conta.value, sinal * centavos, dia)
+                self.repo.movimentar(c.id, conta.value, sinal * centavos, dia, afeta_conta=bool(mexer.value))
             except ErroValidacao as erro:
                 avisar(self._page, str(erro), erro=True)
                 return
@@ -166,7 +183,7 @@ class TelaCofrinhos(ft.Column):
         dialogo = ft.AlertDialog(
             modal=True,
             title=ft.Text(f"Guardar em {c.nome}" if sinal > 0 else f"Tirar de {c.nome}"),
-            content=ft.Container(ft.Column([ft.Row([valor, data]), ft.Row([conta])], tight=True, spacing=14), width=440),
+            content=ft.Container(ft.Column([ft.Row([valor, data]), mexer, linha_conta, explicacao], tight=True, spacing=14), width=460),
             actions=[
                 ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()),
                 ft.FilledButton("Confirmar", on_click=salvar),

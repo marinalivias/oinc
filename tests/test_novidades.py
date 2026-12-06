@@ -186,3 +186,17 @@ def test_zerar_e_contar_no_saldo(con):
     repo.movimentar(viagem.id, banco.id, 20000, "2026-12-03")
     repo.zerar(viagem.id, banco.id, "2026-12-04", devolver=False)
     assert repo.guardado(viagem.id) == 0 and saldo_total(con) == 80000
+
+
+def test_guardar_e_tirar_sem_mexer_na_conta(con):
+    banco = RepositorioContas(con).salvar(Conta("Banco", saldo_inicial=100000))
+    repo = RepositorioCofrinhos(con)
+    caixinha = repo.salvar(Cofrinho("Presente", 50000))
+    repo.movimentar(caixinha.id, banco.id, 20000, "2026-12-01", afeta_conta=False)
+    assert repo.guardado(caixinha.id) == 20000
+    assert saldo_total(con) == 100000
+    assert resumo_mes(con, 2026, 12).guardado == 0
+    repo.movimentar(caixinha.id, banco.id, -5000, "2026-12-02", afeta_conta=False)
+    assert repo.guardado(caixinha.id) == 15000 and saldo_total(con) == 100000
+    with pytest.raises(ErroValidacao):
+        repo.movimentar(caixinha.id, banco.id, -50000, "2026-12-03", afeta_conta=False)

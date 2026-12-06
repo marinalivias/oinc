@@ -4,7 +4,6 @@ from oinc.erros import ErroValidacao
 from oinc.modelos import Cofrinho, Movimentacao, MovimentoCofrinho
 from oinc.repositorios.base import Repositorio
 from oinc.repositorios.categorias import RepositorioCategorias
-from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 
 
@@ -42,7 +41,9 @@ class RepositorioCofrinhos(Repositorio[Cofrinho]):
             return 0
         return -(-falta // max(meses, 1))
 
-    def movimentar(self, cofrinho_id: str, conta_id: str, valor: int, data: str) -> MovimentoCofrinho:
+    def movimentar(
+        self, cofrinho_id: str, conta_id: str, valor: int, data: str, afeta_conta: bool = True
+    ) -> MovimentoCofrinho:
         if valor == 0:
             raise ErroValidacao("Informe um valor")
         if valor < 0 and -valor > self.guardado(cofrinho_id):
@@ -50,7 +51,9 @@ class RepositorioCofrinhos(Repositorio[Cofrinho]):
         if not conta_id:
             raise ErroValidacao("Escolha uma conta")
         return RepositorioMovimentosCofrinho(self.con).salvar(
-            MovimentoCofrinho(cofrinho_id=cofrinho_id, conta_id=conta_id, valor=valor, data=data)
+            MovimentoCofrinho(
+                cofrinho_id=cofrinho_id, conta_id=conta_id, valor=valor, data=data, afeta_conta=1 if afeta_conta else 0
+            )
         )
 
     def atualizar_saldo(self, cofrinho_id: str, saldo_real: int, conta_id: str, data: str, rendimento: bool = True) -> int:
@@ -59,7 +62,13 @@ class RepositorioCofrinhos(Repositorio[Cofrinho]):
             return 0
         cofrinho = self.obter(cofrinho_id)
         RepositorioMovimentosCofrinho(self.con).salvar(
-            MovimentoCofrinho(cofrinho_id=cofrinho_id, conta_id=conta_id, valor=diferenca, data=data)
+            MovimentoCofrinho(
+                cofrinho_id=cofrinho_id,
+                conta_id=conta_id,
+                valor=diferenca,
+                data=data,
+                afeta_conta=1 if rendimento else 0,
+            )
         )
         if rendimento:
             categorias = {(c.nome, c.tipo): c.id for c in RepositorioCategorias(self.con).listar()}
@@ -75,21 +84,13 @@ class RepositorioCofrinhos(Repositorio[Cofrinho]):
                     categoria_id=categoria,
                 )
             )
-        else:
-            contas = RepositorioContas(self.con)
-            conta = contas.obter(conta_id)
-            conta.saldo_inicial += diferenca
-            contas.salvar(conta)
         return diferenca
 
     def zerar(self, cofrinho_id: str, conta_id: str, data: str, devolver: bool = True) -> int:
         guardado = self.guardado(cofrinho_id)
         if guardado == 0:
             return 0
-        if devolver:
-            self.movimentar(cofrinho_id, conta_id, -guardado, data)
-        else:
-            self.atualizar_saldo(cofrinho_id, 0, conta_id, data, rendimento=False)
+        self.movimentar(cofrinho_id, conta_id, -guardado, data, afeta_conta=devolver)
         return guardado
 
     def conta_usual(self, cofrinho_id: str) -> str | None:
