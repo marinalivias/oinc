@@ -10,6 +10,7 @@ from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.rapido import interpretar
 from oinc.telas.componentes import (
+    caixa_viva,
     ComoFunciona,
     COR_DESPESA,
     COR_RECEITA,
@@ -402,10 +403,10 @@ class TelaMovimentacoes(ft.Column):
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
             BarraRapida(page, con, self.atualizar),
-            linha_filtros(self.seletor, self.filtro_conta, self.busca),
+            linha_filtros(self.seletor, self.filtro_conta, self.busca, self.totais),
             ft.ResponsiveRow(
                 [
-                    ft.Container(ft.Column([self.totais, self.lista], spacing=8), col={"lg": 8}),
+                    ft.Container(self.lista, col={"lg": 8}),
                     ft.Container(self.painel, col={"lg": 4}),
                 ],
                 spacing=16,
@@ -559,7 +560,7 @@ class TelaMovimentacoes(ft.Column):
         despesas = sum(m["valor"] for m in gastos)
 
         def numero(rotulo, valor, fundo, cor):
-            return ft.Container(
+            return caixa_viva(
                 ft.Column([ft.Text(rotulo, size=12, color=cor, font_family=FONTE_SEMI), ft.Text(valor, size=17, font_family=FONTE_BLACK)], spacing=2),
                 bgcolor=fundo,
                 border_radius=RAIO,

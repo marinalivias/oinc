@@ -4,7 +4,7 @@ import flet as ft
 import flet_charts as fc
 
 from oinc.servicos.anual import categorias_ano, historico, medias, meses_do_ano, por_metodo
-from oinc.telas.componentes import SeletorPeriodo, bolinha, cartao, estilo_tooltip, linha_filtros, titulo, tooltip_barras, tooltip_linhas, vazio
+from oinc.telas.componentes import SeletorPeriodo, caixa_viva, bolinha, cartao, estilo_tooltip, linha_filtros, titulo, tooltip_barras, tooltip_linhas, vazio
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar
 
@@ -25,7 +25,7 @@ class TelaGraficos(ft.Column):
         self.medias = ft.ResponsiveRow(spacing=12, run_spacing=12)
         self.barras = ft.Container(height=230)
         self.categorias = ft.Column(spacing=8)
-        self.metodos = ft.Row(spacing=16, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        self.metodos = ft.ResponsiveRow(spacing=16, run_spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER, expand=True)
         self.historico = ft.Column(spacing=0)
         self.controls = [
             titulo("Gráficos"),
@@ -83,7 +83,7 @@ class TelaGraficos(ft.Column):
         guardado = sum(r.guardado for _, r in meses)
 
         def numero(rotulo, valor, fundo, cor, icone):
-            return ft.Container(
+            return caixa_viva(
                 ft.Column(
                     [
                         ft.Row([ft.Icon(icone, size=18, color=cor), ft.Text(rotulo, color=cor, font_family=FONTE_SEMI)], spacing=6),
@@ -124,7 +124,7 @@ class TelaGraficos(ft.Column):
                             fc.BarChartRod(
                                 from_y=0,
                                 to_y=round(valor / 100, 2),
-                                width=10,
+                                width=12,
                                 color=cor,
                                 border_radius=3,
                                 tooltip=fc.BarChartRodTooltip(text=f"{MESES[mes - 1]}\n{nome}: {formatar(valor)}", text_style=estilo_tooltip()),
@@ -187,31 +187,56 @@ class TelaGraficos(ft.Column):
         if metodos:
             self.metodos.controls = [
                 ft.Container(
-                    fc.PieChart(
-                        sections=[
-                            fc.PieChartSection(v, color=CORES_METODO[i % len(CORES_METODO)], radius=20)
-                            for i, (_, v) in enumerate(metodos)
+                    ft.Stack(
+                        [
+                            fc.PieChart(
+                                sections=[
+                                    fc.PieChartSection(v, color=CORES_METODO[i % len(CORES_METODO)], radius=38)
+                                    for i, (_, v) in enumerate(metodos)
+                                ],
+                                center_space_radius=74,
+                                sections_space=3,
+                            ),
+                            ft.Container(
+                                ft.Column(
+                                    [
+                                        ft.Text("Total", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                                        ft.Text(formatar(soma), size=18, font_family=FONTE_BLACK),
+                                    ],
+                                    spacing=0,
+                                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                                    tight=True,
+                                ),
+                                alignment=ft.Alignment.CENTER,
+                            ),
                         ],
-                        center_space_radius=34,
-                        sections_space=2,
+                        width=230,
+                        height=230,
                     ),
-                    width=120,
-                    height=120,
+                    alignment=ft.Alignment.CENTER,
+                    col={"xs": 12, "lg": 6},
                 ),
                 ft.Column(
                     [
                         ft.Row(
                             [
-                                ft.Container(width=10, height=10, border_radius=5, bgcolor=CORES_METODO[i % len(CORES_METODO)]),
-                                ft.Text(nome, expand=True),
-                                ft.Text(f"{v * 100 / soma:.0f}%", color=ft.Colors.ON_SURFACE_VARIANT),
+                                ft.Container(width=14, height=14, border_radius=7, bgcolor=CORES_METODO[i % len(CORES_METODO)]),
+                                ft.Text(nome, size=15, expand=True, font_family=FONTE_SEMI),
+                                ft.Column(
+                                    [
+                                        ft.Text(formatar(v), size=14, font_family=FONTE_BOLD),
+                                        ft.Text(f"{v * 100 / soma:.0f}%", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                                    ],
+                                    spacing=0,
+                                    horizontal_alignment=ft.CrossAxisAlignment.END,
+                                ),
                             ],
-                            spacing=8,
+                            spacing=10,
                         )
                         for i, (nome, v) in enumerate(metodos)
                     ],
-                    spacing=6,
-                    expand=True,
+                    spacing=14,
+                    col={"xs": 12, "lg": 6},
                 ),
             ]
         else:

@@ -170,14 +170,84 @@ def vazio(texto: str, detalhe: str = "") -> ft.Container:
     )
 
 
+BORDA = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
+BORDA_ACESA = ft.Border.all(1, ft.Colors.with_opacity(0.55, ft.Colors.PRIMARY))
+SOMBRA = [ft.BoxShadow(blur_radius=18, spread_radius=-6, offset=ft.Offset(0, 6), color=ft.Colors.with_opacity(0.28, ft.Colors.SHADOW))]
+
+
+RAIO_LUZ = 170
+
+
+def vivo(container: ft.Container, borda: bool = True) -> ft.Container:
+    if container.content is None:
+        return container
+    luz = ft.Container(
+        width=RAIO_LUZ * 2,
+        height=RAIO_LUZ * 2,
+        left=-RAIO_LUZ * 2,
+        top=-RAIO_LUZ * 2,
+        border_radius=RAIO_LUZ,
+        gradient=ft.RadialGradient(
+            colors=[ft.Colors.with_opacity(0.24, ft.Colors.PRIMARY), ft.Colors.with_opacity(0.0, ft.Colors.PRIMARY)],
+        ),
+        opacity=0,
+        ignore_interactions=True,
+        animate_opacity=ft.Animation(260, ft.AnimationCurve.EASE_OUT),
+        animate_position=ft.Animation(140, ft.AnimationCurve.EASE_OUT),
+    )
+    interno = ft.Container(container.content, padding=container.padding)
+    container.padding = 0
+    container.clip_behavior = ft.ClipBehavior.ANTI_ALIAS
+    container.animate = ft.Animation(200, ft.AnimationCurve.EASE_OUT)
+
+    def mover(e) -> None:
+        if e.local_position is None:
+            return
+        luz.left = e.local_position.x - RAIO_LUZ
+        luz.top = e.local_position.y - RAIO_LUZ
+        luz.update()
+
+    def entrar(e) -> None:
+        if e.local_position is not None:
+            luz.left = e.local_position.x - RAIO_LUZ
+            luz.top = e.local_position.y - RAIO_LUZ
+        luz.opacity = 1
+        container.shadow = SOMBRA
+        if borda:
+            container.border = BORDA_ACESA
+        container.update()
+
+    def sair(_) -> None:
+        luz.opacity = 0
+        container.shadow = None
+        if borda:
+            container.border = BORDA
+        container.update()
+
+    container.content = ft.GestureDetector(
+        content=ft.Stack(
+            [luz, interno],
+            fit=ft.StackFit.EXPAND if container.height else ft.StackFit.LOOSE,
+            clip_behavior=ft.ClipBehavior.HARD_EDGE,
+        ),
+        hover_interval=30,
+        on_enter=entrar,
+        on_hover=mover,
+        on_exit=sair,
+    )
+    return container
+
+
 def cartao(conteudo: ft.Control, padding=16, **kwargs) -> ft.Container:
-    return ft.Container(
-        conteudo,
-        padding=padding,
-        border_radius=RAIO,
-        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-        **kwargs,
+    return vivo(
+        ft.Container(
+            conteudo,
+            padding=padding,
+            border_radius=RAIO,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            border=BORDA,
+            **kwargs,
+        )
     )
 
 
@@ -421,7 +491,7 @@ def texto_destacado(texto: str, destaque: str | None, cor: str | None, **kwargs)
 
 def realce(container: ft.Container) -> ft.Container:
     container.ink = True
-    return container
+    return vivo(container)
 
 
 class ComoFunciona(ft.Column):
@@ -467,3 +537,7 @@ class Oculto(ft.Column):
         self.caixa.visible = not self.caixa.visible
         self.botao.icon = ft.Icons.EXPAND_LESS_ROUNDED if self.caixa.visible else self.icone
         self.update()
+
+
+def caixa_viva(*args, **kwargs) -> ft.Container:
+    return vivo(ft.Container(*args, **kwargs), borda=False)

@@ -32,6 +32,7 @@ from oinc.telas.componentes import (
     bolinha,
     cartao,
     confirmar,
+    estilo_filtro,
     estilo_segmentos,
     estilo_tooltip,
     linha_filtros,
@@ -66,7 +67,7 @@ def grafico_saldo(series: list[tuple[str, list, str, bool]], altura: int = 260) 
     valores = [m.saldo / 100 for _, pontos, _, _ in series for m in pontos] + [0]
     minimo, maximo = min(valores), max(valores)
     folga = max((maximo - minimo) * 0.12, 1)
-    passo = 1 if len(base) <= 7 else 2
+    passo = max(1, -(-len(base) // 7))
 
     def linha(nome, pontos, cor, tracejado):
         return fc.LineChartData(
@@ -153,9 +154,21 @@ class TelaPlanejamento(ft.Column):
         self.horizonte = ft.SegmentedButton(
             segments=[segmento("3", "3 meses"), segmento("6", "6 meses"), segmento("12", "12 meses")],
             selected=["6"],
+            allow_empty_selection=True,
             show_selected_icon=False,
             style=estilo_segmentos(),
-            on_change=lambda _: self.atualizar(),
+            on_change=self.mudar_horizonte,
+        )
+        self.meses_livre: int | None = None
+        self.ate_quando = ft.Dropdown(
+            options=opcoes_meses(60, 1),
+            hint_text="Outro mês",
+            leading_icon=ft.Icons.EVENT_ROUNDED,
+            width=230,
+            dense=True,
+            content_padding=ft.Padding.symmetric(horizontal=12, vertical=10),
+            on_select=self.escolher_ate,
+            **estilo_filtro(),
         )
         self.cofrinhos = ft.Switch(label="Somar o dinheiro dos cofrinhos", value=True, on_change=lambda _: self.atualizar())
         self.extras = ft.Switch(label="Contar entradas extras", value=False, on_change=lambda _: self.atualizar())
@@ -180,6 +193,21 @@ class TelaPlanejamento(ft.Column):
             ft.Row([self.abas], scroll=ft.ScrollMode.AUTO),
             self.corpo,
         ]
+
+    def mudar_horizonte(self, _):
+        if not self.horizonte.selected:
+            self.horizonte.selected = ["6"]
+        self.meses_livre = None
+        self.ate_quando.value = None
+        self.atualizar()
+
+    def escolher_ate(self, _):
+        if not self.ate_quando.value:
+            return
+        ano, mes = map(int, self.ate_quando.value.split("-"))
+        self.meses_livre = meses_ate(ano, mes)
+        self.horizonte.selected = []
+        self.atualizar()
 
     def trocar_aba(self, _):
         self.aba = self.abas.selected[0]
@@ -228,7 +256,7 @@ class TelaPlanejamento(ft.Column):
         self.corpo.controls = montar()
 
     def tela_previsao(self) -> list[ft.Control]:
-        meses = int(self.horizonte.selected[0])
+        meses = self.meses_livre or int((self.horizonte.selected or ["6"])[0])
         base = base_mensal(self.con)
         renda = self.renda_salva()
         previstos = projetar(self.con, meses, **self.opcoes())
@@ -265,12 +293,12 @@ class TelaPlanejamento(ft.Column):
             spacing=8,
         )
         return [
-            linha_filtros(self.horizonte),
+            linha_filtros(self.horizonte, self.ate_quando),
             ft.ResponsiveRow(
                 [
                     numero("Hoje", previstos[0].inicio),
                     numero(f"Fim de {MESES[previstos[0].mes - 1].lower()}", previstos[0].saldo, COR_DESPESA if previstos[0].saldo < 0 else None, {"xs": 6, "sm": 4}),
-                    numero(f"Fim de {MESES[fim.mes - 1].lower()}", fim.saldo, COR_DESPESA if fim.saldo < 0 else COR_RECEITA, {"xs": 6, "sm": 4}),
+                    numero(f"Fim de {MESES[fim.mes - 1].lower()}" + (f" de {fim.ano}" if fim.ano != previstos[0].ano else ""), fim.saldo, COR_DESPESA if fim.saldo < 0 else COR_RECEITA, {"xs": 6, "sm": 4}),
                 ],
                 spacing=12,
                 run_spacing=12,

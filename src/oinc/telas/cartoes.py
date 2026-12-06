@@ -9,6 +9,7 @@ from oinc.modelos import Conta
 from oinc.repositorios.contas import RepositorioContas
 from oinc.servicos import cartao as servico
 from oinc.telas.componentes import (
+    caixa_viva,
     confirmar,
     estilo_tooltip,
     tooltip_barras,
@@ -145,7 +146,7 @@ class TelaCartoes(ft.Column):
             botoes.append(ft.TextButton("Pagar outro valor", icon=ft.Icons.EDIT_ROUNDED, on_click=lambda _: self.pagar(f, restante)))
         elif f.pago > 0:
             botoes.append(ft.OutlinedButton("Desmarcar pagamento", icon=ft.Icons.UNDO_ROUNDED, on_click=lambda _: self.desmarcar(f)))
-        principal = ft.Container(
+        principal = caixa_viva(
             ft.Column(
                 [
                     ft.Row(
@@ -164,91 +165,50 @@ class TelaCartoes(ft.Column):
                     ft.Text(prazo, color=ft.Colors.ON_PRIMARY_CONTAINER),
                     ft.Text(f"Pago: {formatar(f.pago)}", size=12, color=ft.Colors.ON_PRIMARY_CONTAINER, visible=f.pago > 0),
                     ft.Row(botoes),
+                    ft.Container(expand=True),
+                    *self.bloco_limite(c),
                 ],
                 spacing=6,
             ),
             bgcolor=ft.Colors.PRIMARY_CONTAINER,
             border_radius=RAIO + 4,
             padding=18,
-            height=290,
+            height=320,
             col={"md": 7},
         )
+        return ft.ResponsiveRow([principal, self.cartao_faturas(c, f)], spacing=12, run_spacing=12)
+
+    def bloco_limite(self, c: Conta) -> list[ft.Control]:
         divida = servico.divida(self.con, c)
         compromisso = servico.comprometido(self.con, c)
-        lado = []
+        futuras = max(compromisso - divida, 0)
+        texto = ft.Colors.ON_PRIMARY_CONTAINER
+        dias = f"Fecha dia {c.dia_fechamento}, vence dia {c.dia_vencimento}"
+        if futuras:
+            dias += f", {formatar(futuras)} em parcelas futuras"
+        itens = []
         if c.limite:
             usado = max(compromisso, 0)
-            lado += [
-                ft.Text("Limite", font_family=FONTE_BOLD),
-                ft.ProgressBar(
-                    value=min(usado / c.limite, 1),
-                    color=COR_DESPESA if usado > c.limite * 0.8 else ft.Colors.PRIMARY,
-                    bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                    bar_height=12,
-                    border_radius=8,
-                ),
+            itens += [
                 ft.Row(
                     [
-                        ft.Text(f"Usado {formatar(usado)}", size=13),
-                        ft.Text(f"Disponível {formatar(max(c.limite - usado, 0))}", size=13, font_family=FONTE_SEMI),
+                        ft.Text(f"Limite usado {formatar(usado)}", size=13, color=texto),
+                        ft.Text(f"Disponível {formatar(max(c.limite - usado, 0))}", size=13, font_family=FONTE_SEMI, color=texto),
                     ],
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 ),
-                ft.Text(f"Limite total {formatar(c.limite)}", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.ProgressBar(
+                    value=min(usado / c.limite, 1),
+                    color=COR_DESPESA if usado > c.limite * 0.8 else ft.Colors.PRIMARY,
+                    bgcolor=ft.Colors.with_opacity(0.25, ft.Colors.ON_PRIMARY_CONTAINER),
+                    bar_height=10,
+                    border_radius=8,
+                ),
             ]
-        lado += [
-            ft.Divider(height=8),
-            self.info(ft.Icons.EVENT_ROUNDED, "Fecha todo dia", str(c.dia_fechamento)),
-            self.info(ft.Icons.EVENT_AVAILABLE_ROUNDED, "Vence todo dia", str(c.dia_vencimento)),
-            self.info(ft.Icons.ACCOUNT_BALANCE_WALLET_ROUNDED, "Em aberto hoje", formatar(max(divida, 0))),
-            self.info(ft.Icons.SCHEDULE_ROUNDED, "Parcelas futuras", formatar(max(compromisso - divida, 0))),
-        ]
-        return ft.ResponsiveRow([principal, cartao(ft.Column(lado, spacing=8), height=290, col={"md": 5})], spacing=12, run_spacing=12)
+        itens.append(ft.Text(dias, size=12, color=texto))
+        return itens
 
-    @staticmethod
-    def info(icone_, rotulo, valor):
-        return ft.Row(
-            [ft.Icon(icone_, size=18, color=ft.Colors.PRIMARY), ft.Text(rotulo, expand=True, size=13, color=ft.Colors.ON_SURFACE_VARIANT), ft.Text(valor, size=13, font_family=FONTE_SEMI)],
-            spacing=8,
-        )
-
-    def analise(self, c: Conta, f) -> ft.Control:
-        gastos = [m for m in f.compras if m["tipo"] == "despesa"]
-        creditos = [m for m in f.compras if m["tipo"] == "receita"]
-        categorias: dict[str, list] = {}
-        for m in gastos:
-            nome = m["categoria_pai_nome"] or m["categoria_nome"] or "Sem categoria"
-            atual = categorias.setdefault(nome, [0, m["categoria_icone"], m["categoria_cor"] or "#A8A0A6"])
-            atual[0] += m["valor"]
-        topo = max((v[0] for v in categorias.values()), default=1)
-        por_categoria = [
-            ft.Row(
-                [
-                    bolinha(icone_, cor, 30),
-                    ft.Column(
-                        [
-                            ft.Row([ft.Text(nome, size=13, expand=True), ft.Text(formatar(valor), size=13, font_family=FONTE_SEMI)]),
-                            ft.ProgressBar(value=valor / topo, color=cor, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, bar_height=6, border_radius=4),
-                        ],
-                        spacing=2,
-                        expand=True,
-                    ),
-                ],
-                spacing=8,
-            )
-            for nome, (valor, icone_, cor) in sorted(categorias.items(), key=lambda x: -x[1][0])
-        ] or [ft.Text("Nenhuma compra nesta fatura.", color=ft.Colors.ON_SURFACE_VARIANT)]
-
-        parceladas = sum(m["valor"] for m in gastos if m.get("parcela_total"))
-        maior = max(gastos, key=lambda m: m["valor"]) if gastos else None
-        numeros = [
-            self.info(ft.Icons.RECEIPT_LONG_ROUNDED, "Compras", str(len(gastos))),
-            self.info(ft.Icons.CALENDAR_VIEW_MONTH_ROUNDED, "Em parcelas", formatar(parceladas)),
-            self.info(ft.Icons.UNDO_ROUNDED, "Estornos e créditos", formatar(sum(m["valor"] for m in creditos))),
-        ]
-        if maior:
-            numeros.append(self.info(ft.Icons.TRENDING_UP_ROUNDED, "Maior compra", f"{maior['descricao']}, {formatar(maior['valor'])}"))
-
+    def cartao_faturas(self, c: Conta, f) -> ft.Container:
         historico = [servico.fatura(self.con, c, *somar_meses(f.ano, f.mes, i)) for i in range(-5, 7)]
         maior_total = max((h.total for h in historico), default=0) or 1
         grafico = fc.BarChart(
@@ -285,6 +245,45 @@ class TelaCartoes(ft.Column):
             interactive=True,
             expand=True,
         )
+
+        return cartao(
+            ft.Column(
+                [
+                    subtitulo("Faturas"),
+                    ft.Text("Anteriores e próximas, já com as parcelas lançadas", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ft.Container(grafico, expand=True),
+                ],
+                spacing=6,
+            ),
+            height=320,
+            col={"md": 5},
+        )
+
+    def analise(self, c: Conta, f) -> ft.Control:
+        gastos = [m for m in f.compras if m["tipo"] == "despesa"]
+        categorias: dict[str, list] = {}
+        for m in gastos:
+            nome = m["categoria_pai_nome"] or m["categoria_nome"] or "Sem categoria"
+            atual = categorias.setdefault(nome, [0, m["categoria_icone"], m["categoria_cor"] or "#A8A0A6"])
+            atual[0] += m["valor"]
+        topo = max((v[0] for v in categorias.values()), default=1)
+        por_categoria = [
+            ft.Row(
+                [
+                    bolinha(icone_, cor, 30),
+                    ft.Column(
+                        [
+                            ft.Row([ft.Text(nome, size=13, expand=True), ft.Text(formatar(valor), size=13, font_family=FONTE_SEMI)]),
+                            ft.ProgressBar(value=valor / topo, color=cor, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, bar_height=6, border_radius=4),
+                        ],
+                        spacing=2,
+                        expand=True,
+                    ),
+                ],
+                spacing=8,
+            )
+            for nome, (valor, icone_, cor) in sorted(categorias.items(), key=lambda x: -x[1][0])
+        ] or [ft.Text("Nenhuma compra nesta fatura.", color=ft.Colors.ON_SURFACE_VARIANT)]
 
         def linha(m):
             receita = m["tipo"] == "receita"
@@ -325,34 +324,22 @@ class TelaCartoes(ft.Column):
             )
 
         compras = sorted(f.compras, key=lambda m: m["data"], reverse=True)
+        altura = max(260, min(560, 70 + 52 * max(len(compras), len(por_categoria))))
         return ft.ResponsiveRow(
             [
                 cartao(
                     ft.Column(
                         [subtitulo("Compras da fatura")] + ([linha(m) for m in compras] or [vazio("Nada nesta fatura ainda")]),
                         spacing=2,
+                        scroll=ft.ScrollMode.AUTO,
                     ),
-                    col={"lg": 7},
+                    height=altura,
+                    col={"md": 7},
                 ),
-                ft.Container(
-                    ft.Column(
-                        [
-                            cartao(ft.Column([subtitulo("Por categoria")] + por_categoria, spacing=8)),
-                            cartao(ft.Column([subtitulo("Em números")] + numeros, spacing=8)),
-                            cartao(
-                                ft.Column(
-                                    [
-                                        subtitulo("Faturas"),
-                                        ft.Text("6 anteriores e as próximas, já com as parcelas lançadas", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                                        ft.Container(grafico, height=150),
-                                    ],
-                                    spacing=6,
-                                )
-                            ),
-                        ],
-                        spacing=12,
-                    ),
-                    col={"lg": 5},
+                cartao(
+                    ft.Column([subtitulo("Por categoria")] + por_categoria, spacing=10, scroll=ft.ScrollMode.AUTO),
+                    height=altura,
+                    col={"md": 5},
                 ),
             ],
             spacing=12,

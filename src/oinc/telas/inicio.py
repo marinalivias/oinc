@@ -23,6 +23,7 @@ from oinc.servicos.saldo import (
     saldos_por_conta,
 )
 from oinc.telas.componentes import (
+    caixa_viva,
     SeletorPeriodo,
     linha_filtros,
     avisar,
@@ -283,7 +284,7 @@ class TelaInicio(ft.Column):
             interactive=True,
             expand=True,
         )
-        return ft.Container(
+        return caixa_viva(
             ft.Column(
                 [
                     ft.Row(
@@ -400,7 +401,7 @@ class TelaInicio(ft.Column):
 
     def cartoes_valores(self, resumo, terceiro) -> list[ft.Container]:
         def bloco(rotulo, valor, icone_, fundo, texto, borda=None):
-            return ft.Container(
+            return caixa_viva(
                 ft.Column(
                     [
                         ft.Row([ft.Icon(icone_, size=18, color=texto), ft.Text(rotulo, color=texto, font_family=FONTE_SEMI)], spacing=6),

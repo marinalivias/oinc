@@ -12,6 +12,7 @@ from oinc.repositorios.contas import RepositorioContas
 from oinc.servicos.cartao import comprometido, divida
 from oinc.servicos.saldo import amanha, saldos_por_conta
 from oinc.telas.componentes import (
+    caixa_viva,
     ComoFunciona,
     COR_DESPESA,
     COR_RECEITA,
@@ -118,7 +119,7 @@ class TelaContas(ft.Column):
         patrimonio = no_saldo + cofrinhos - a_pagar
 
         def numero(rotulo, valor, icone_, fundo, cor, ajuda):
-            return ft.Container(
+            return caixa_viva(
                 ft.Column(
                     [
                         ft.Row([ft.Icon(icone_, size=18, color=cor), ft.Text(rotulo, color=cor, font_family=FONTE_SEMI)], spacing=6),
