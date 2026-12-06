@@ -4,7 +4,7 @@ O mascote é um porquinho cofrinho piscando, com uma moeda caindo na fenda da ca
 
 ## Fonte
 
-Nunito, nos pesos 400, 600, 700 e 800, em `src/oinc/assets/fonts`. Como o Flet registra um arquivo por família, cada peso tem um nome próprio (`Nunito`, `NunitoSemiBold`, `NunitoBold`, `NunitoBlack`), definidos em `telas/tema.py`.
+Nunito, nos pesos 400, 600, 700 e 800, em `src/assets/fonts`. Como o Flet registra um arquivo por família, cada peso tem um nome próprio (`Nunito`, `NunitoSemiBold`, `NunitoBold`, `NunitoBlack`), definidos em `telas/tema.py`.
 
 ## Estilo das telas
 
@@ -28,7 +28,7 @@ As categorias usam tons pastel médios (lilás, laranja, azul, menta, coral...) 
 
 ## Arquivos
 
-Ficam em `src/oinc/assets`:
+Ficam em `src/assets`:
 
 - `icone.svg`: ícone principal, fundo branco
 - `icone_escuro.svg`: ícone com fundo ameixa

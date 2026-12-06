@@ -28,3 +28,12 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.flet]
+org = "io.github.marinalivias"
+product = "Oinc"
+company = "Oinc"
+copyright = "Oinc"
+
+[tool.flet.app]
+path = "src"

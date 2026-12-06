@@ -2,7 +2,7 @@ from pathlib import Path
 
 import cairosvg
 
-PASTA = Path(__file__).resolve().parent.parent / "src" / "oinc" / "assets"
+PASTA = Path(__file__).resolve().parent.parent / "src" / "assets"
 
 ROSA = "#F4A9BB"
 ROSA_MEDIO = "#E98AA3"

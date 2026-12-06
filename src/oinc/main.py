@@ -22,7 +22,7 @@ from oinc.telas.planejamento import TelaPlanejamento
 from oinc.telas.troca import TelaDados
 from oinc.telas.tema import FONTE_SEMI, FONTES, FUNDO_CLARO, FUNDO_ESCURO, tema_claro, tema_escuro
 
-ASSETS = str(Path(__file__).resolve().parent / "assets")
+ASSETS = str(Path(__file__).resolve().parent.parent / "assets")
 
 DESTINOS = [
     ("Início", ft.Icons.HOME_OUTLINED, ft.Icons.HOME_ROUNDED),

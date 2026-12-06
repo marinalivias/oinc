@@ -1,0 +1,47 @@
+name: Gerar instaladores
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar Flet
+        run: pip install "flet[all]==1.1.4"
+      - name: Gerar executavel
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: "1"
+        run: flet build windows --exclude oinc.egg-info financas.egg-info --yes --no-rich-output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oinc-windows
+          path: build/windows
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Instalar Flet
+        run: pip install "flet[all]==1.1.4"
+      - name: Gerar APK
+        run: flet build apk --arch arm64-v8a --exclude oinc.egg-info financas.egg-info --yes --no-rich-output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oinc-android
+          path: build/apk/*.apk

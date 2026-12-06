@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-ASSETS = RAIZ / "src" / "oinc" / "assets"
+ASSETS = RAIZ / "src" / "assets"
 DADOS = Path.home() / ".local" / "share"
 
 ATALHO = f"""[Desktop Entry]

@@ -1,4 +1,4 @@
-<p align="center"><img src="src/oinc/assets/logo.svg" alt="oinc" width="260"></p>
+<p align="center"><img src="src/assets/logo.svg" alt="oinc" width="260"></p>
 
 # Oinc
 
@@ -71,8 +71,10 @@ O banco fica em `~/.local/share/oinc/oinc.db`. Para usar outro arquivo, defina `
 ## Estrutura
 
 ```
-src/oinc/
+src/
+  main.py         entrada usada pelo flet build
   assets/         ícones, logo, mascotes e fonte
+src/oinc/
   db/             conexão, migrações e dados iniciais
   repositorios/   leitura e gravação no banco
   servicos/       cálculos (saldo, dicas, previsão, simulação, resumo anual)
@@ -87,4 +89,4 @@ Mais detalhes em [docs/arquitetura.md](docs/arquitetura.md) e na [identidade vis
 
 1. Gerar e publicar o APK para Android
 
-A fonte usada é a [Nunito](https://fonts.google.com/specimen/Nunito), sob a licença SIL Open Font License (`src/oinc/assets/fonts/OFL.txt`).
+A fonte usada é a [Nunito](https://fonts.google.com/specimen/Nunito), sob a licença SIL Open Font License (`src/assets/fonts/OFL.txt`).
