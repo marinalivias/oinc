@@ -48,6 +48,16 @@ MOEDA_CAINDO = f"""
 <circle cx="60" cy="24" r="5.5" fill="none" stroke="{MOEDA_BORDA}" stroke-width="1.4"/>
 """
 
+PISCANDO = CORPO + f"""
+<path d="M41 66 q6 -6 12 0" fill="none" stroke="{AMEIXA}" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="72" cy="65" r="4" fill="{AMEIXA}"/>
+"""
+
+MOEDA_SOLTA = f"""
+<circle cx="20" cy="20" r="18" fill="{MOEDA}"/>
+<circle cx="20" cy="20" r="11" fill="none" stroke="{MOEDA_BORDA}" stroke-width="2.6"/>
+"""
+
 FELIZ = CORPO + MOEDA_CAINDO + f"""
 <path d="M41 66 q6 -7 12 0 M67 66 q6 -7 12 0" fill="none" stroke="{AMEIXA}" stroke-width="3.5" stroke-linecap="round"/>
 <path d="M52 96 q8 6 16 0" fill="none" stroke="{ROSA_ESCURO}" stroke-width="3" stroke-linecap="round"/>
@@ -113,6 +123,8 @@ ARQUIVOS = {
     "contorno.svg": svg(CONTORNO),
     "mascote.svg": svg(PORCO),
     "mascote_feliz.svg": svg(FELIZ),
+    "porco_sem_moeda.svg": svg(PISCANDO),
+    "moeda.svg": svg(MOEDA_SOLTA, 40, 40),
     "mascote_preocupado.svg": svg(PREOCUPADO),
     "mascote_dormindo.svg": svg(DORMINDO),
     "logo.svg": logo(ROSA_FORTE),

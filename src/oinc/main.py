@@ -30,8 +30,8 @@ DESTINOS = [
     ("Categorias", ft.Icons.SELL_OUTLINED, ft.Icons.SELL_ROUNDED),
 ]
 
-DURACAO = int(os.getenv("OINC_DURACAO", "380"))
-FATOR = DURACAO / 380
+DURACAO = int(os.getenv("OINC_DURACAO", "260"))
+FATOR = DURACAO / 260
 
 MODOS = {"claro": ft.ThemeMode.LIGHT, "escuro": ft.ThemeMode.DARK}
 
@@ -48,40 +48,62 @@ async def main(page: ft.Page):
     page.theme_mode = MODOS.get(preferencias.ler().get("tema"), ft.ThemeMode.SYSTEM)
     page.padding = 0
 
-    def bolha(tamanho: int, cor, atraso_ms: int) -> ft.Container:
+    def ms(valor: float) -> int:
+        return int(valor * FATOR)
+
+    def anel(tamanho: int) -> ft.Container:
         return ft.Container(
             width=tamanho,
             height=tamanho,
             border_radius=tamanho,
-            bgcolor=cor,
-            scale=0.2,
-            opacity=0,
-            animate_scale=ft.Animation(int((900 + atraso_ms) * FATOR), ft.AnimationCurve.EASE_OUT_CUBIC),
-            animate_opacity=ft.Animation(int((600 + atraso_ms) * FATOR), ft.AnimationCurve.EASE_OUT),
+            border=ft.Border.all(2.5, ft.Colors.with_opacity(0.55, ft.Colors.PRIMARY)),
+            scale=0.12,
+            opacity=0.9,
+            animate_scale=ft.Animation(ms(1100), ft.AnimationCurve.EASE_OUT_CUBIC),
+            animate_opacity=ft.Animation(ms(1100), ft.AnimationCurve.EASE_OUT),
         )
 
-    bolha_grande = bolha(1100, ft.Colors.with_opacity(0.10, ft.Colors.PRIMARY), 200)
-    bolha_media = bolha(640, ft.Colors.with_opacity(0.14, ft.Colors.PRIMARY), 100)
-    bolha_pequena = bolha(320, ft.Colors.with_opacity(0.18, ft.Colors.PRIMARY), 0)
-    logo = ft.Container(
+    aneis = [anel(260), anel(260), anel(260)]
+    brilho = ft.Container(
+        width=300,
+        height=300,
+        border_radius=300,
+        bgcolor=ft.Colors.with_opacity(0.13, ft.Colors.PRIMARY),
+        scale=0.2,
+        opacity=0,
+        animate_scale=ft.Animation(ms(700), ft.AnimationCurve.EASE_OUT_CUBIC),
+        animate_opacity=ft.Animation(ms(500), ft.AnimationCurve.EASE_OUT),
+    )
+    porco = ft.Container(
+        ft.Image(src="porco_sem_moeda.svg", width=150, height=150),
+        scale=0.4,
+        opacity=0,
+        animate_scale=ft.Animation(ms(520), ft.AnimationCurve.EASE_OUT_BACK),
+        animate_opacity=ft.Animation(ms(300), ft.AnimationCurve.EASE_OUT),
+    )
+    moeda = ft.Container(
+        ft.Image(src="moeda.svg", width=30, height=30),
+        left=60,
+        top=24,
+        offset=ft.Offset(0, -4),
+        opacity=0,
+        animate_offset=ft.Animation(ms(380), ft.AnimationCurve.EASE_IN_QUAD),
+        animate_opacity=ft.Animation(ms(160), ft.AnimationCurve.EASE_OUT),
+        animate_scale=ft.Animation(ms(160), ft.AnimationCurve.EASE_IN),
+    )
+    nome = ft.Container(
         ft.Column(
             [
-                ft.Image(src="icone.svg", width=120, height=120),
                 ft.Text("oinc", size=46, font_family=FONTE_BLACK, color=ft.Colors.PRIMARY),
+                ft.Text("seu dinheiro, do seu jeito", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=0,
         ),
-        scale=0.6,
         opacity=0,
-        animate_scale=ft.Animation(int((650) * FATOR), ft.AnimationCurve.EASE_OUT_BACK),
-        animate_opacity=ft.Animation(int((400) * FATOR), ft.AnimationCurve.EASE_OUT),
-    )
-    barra = ft.Container(
-        ft.ProgressBar(width=120, bar_height=4, color=ft.Colors.PRIMARY, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, border_radius=4),
-        opacity=0,
-        animate_opacity=ft.Animation(int((400) * FATOR), ft.AnimationCurve.EASE_OUT),
-        padding=ft.Padding.only(top=20),
+        offset=ft.Offset(0, 0.4),
+        animate_opacity=ft.Animation(ms(380), ft.AnimationCurve.EASE_OUT),
+        animate_offset=ft.Animation(ms(460), ft.AnimationCurve.EASE_OUT_CUBIC),
     )
 
     def centro(controle):
@@ -89,11 +111,17 @@ async def main(page: ft.Page):
 
     carregando = ft.Container(
         ft.Stack(
-            [
-                centro(bolha_grande),
-                centro(bolha_media),
-                centro(bolha_pequena),
-                centro(ft.Column([logo, barra], horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.CENTER, spacing=0)),
+            [centro(brilho)]
+            + [centro(a) for a in aneis]
+            + [
+                centro(
+                    ft.Column(
+                        [ft.Stack([porco, moeda], width=150, height=150), nome],
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        alignment=ft.MainAxisAlignment.CENTER,
+                        spacing=4,
+                    )
+                )
             ],
             expand=True,
         ),
@@ -104,7 +132,7 @@ async def main(page: ft.Page):
     raiz = ft.AnimatedSwitcher(
         carregando,
         transition=ft.AnimatedSwitcherTransition.FADE,
-        duration=int(450 * FATOR),
+        duration=ms(380),
         switch_in_curve=ft.AnimationCurve.EASE_OUT,
         expand=True,
     )
@@ -113,17 +141,32 @@ async def main(page: ft.Page):
     if not page.web:
         page.window.visible = True
         page.update()
-    await asyncio.sleep(0.06 * FATOR)
-    for b in (bolha_pequena, bolha_media, bolha_grande):
-        b.scale = 1
-        b.opacity = 1
+
+    async def tempo(segundos: float) -> None:
+        await asyncio.sleep(segundos * FATOR)
+
+    await tempo(0.05)
+    brilho.scale, brilho.opacity = 1, 1
+    porco.scale, porco.opacity = 1, 1
     page.update()
-    await asyncio.sleep(0.28 * FATOR)
-    logo.scale = 1
-    logo.opacity = 1
+    await tempo(0.32)
+    moeda.opacity = 1
+    moeda.offset = ft.Offset(0, 0)
     page.update()
-    await asyncio.sleep(0.25 * FATOR)
-    barra.opacity = 1
+    await tempo(0.38)
+    moeda.scale, moeda.opacity = 0.3, 0
+    porco.animate_scale = ft.Animation(ms(140), ft.AnimationCurve.EASE_OUT)
+    porco.scale = 1.12
+    for i, a in enumerate(aneis):
+        a.animate_scale = ft.Animation(ms(900 + i * 300), ft.AnimationCurve.EASE_OUT_CUBIC)
+        a.animate_opacity = ft.Animation(ms(900 + i * 300), ft.AnimationCurve.EASE_IN)
+        a.scale, a.opacity = 1.5 + i * 0.6, 0
+    page.update()
+    await tempo(0.14)
+    porco.animate_scale = ft.Animation(ms(380), ft.AnimationCurve.ELASTIC_OUT)
+    porco.scale = 1
+    nome.opacity = 1
+    nome.offset = ft.Offset(0, 0)
     page.update()
     inicio_carga = time.monotonic()
 
@@ -191,7 +234,7 @@ async def main(page: ft.Page):
             filho.opacity = 1
             filho.offset = ft.Offset(0, 0)
             filho.update()
-            await asyncio.sleep(DURACAO / 1000 / 7)
+            await asyncio.sleep(DURACAO / 1000 / 10)
 
     def mostrar(indice: int) -> None:
         tela = telas[indice]
@@ -261,7 +304,7 @@ async def main(page: ft.Page):
     filhos_iniciais = preparar_cascata(telas[0])
     conteudo_inicial = ft.Container(telas[0], expand=True, key="tela-0")
     troca.content = conteudo_inicial
-    await asyncio.sleep(max(0.0, 0.6 * FATOR - (time.monotonic() - inicio_carga)))
+    await asyncio.sleep(max(0.0, 0.55 * FATOR - (time.monotonic() - inicio_carga)))
     raiz.content = layout
     page.update()
     page.run_task(cascata, conteudo_inicial, filhos_iniciais)

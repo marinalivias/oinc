@@ -263,7 +263,8 @@ class BarraRapida(ft.Container):
             hint_text="Gastei quanto? Ex.: 4 vendinha",
             prefix_icon=ft.Icons.BOLT_ROUNDED,
             text_vertical_align=ft.VerticalAlignment.CENTER,
-            content_padding=ft.Padding.symmetric(horizontal=14, vertical=18),
+            content_padding=ft.Padding.symmetric(horizontal=14, vertical=0),
+            height=56,
             border_radius=RAIO,
             filled=True,
             fill_color=ft.Colors.SURFACE_CONTAINER_LOW,
@@ -370,6 +371,7 @@ class TelaMovimentacoes(ft.Column):
         self.filtro_conta = ft.Dropdown(
             label="Conta",
             width=200,
+            dense=True,
             value=TODAS,
             on_select=lambda _: self.atualizar(),
         )
@@ -377,8 +379,9 @@ class TelaMovimentacoes(ft.Column):
             hint_text="Buscar em todos os meses (ex.: vendinha)",
             prefix_icon=ft.Icons.SEARCH_ROUNDED,
             text_vertical_align=ft.VerticalAlignment.CENTER,
+            content_padding=ft.Padding.symmetric(horizontal=12, vertical=0),
+            height=48,
             border_radius=RAIO,
-            dense=True,
             on_change=lambda _: self.atualizar(),
             width=340,
         )
