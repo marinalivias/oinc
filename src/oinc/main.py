@@ -1,3 +1,4 @@
+import asyncio
 import os
 import time
 from pathlib import Path
@@ -28,6 +29,8 @@ DESTINOS = [
     ("Contas", ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED, ft.Icons.ACCOUNT_BALANCE_WALLET_ROUNDED),
     ("Categorias", ft.Icons.SELL_OUTLINED, ft.Icons.SELL_ROUNDED),
 ]
+
+DURACAO = int(os.getenv("OINC_DURACAO", "380"))
 
 MODOS = {"claro": ft.ThemeMode.LIGHT, "escuro": ft.ThemeMode.DARK}
 
@@ -106,25 +109,37 @@ def main(page: ft.Page):
         TelaCategorias(page, con),
     ]
     trilho = None
-    troca = ft.Container(expand=True)
+    troca = ft.AnimatedSwitcher(
+        ft.Container(),
+        transition=ft.AnimatedSwitcherTransition.FADE,
+        duration=DURACAO,
+        reverse_duration=DURACAO // 3,
+        switch_in_curve=ft.AnimationCurve.EASE_OUT_CUBIC,
+        switch_out_curve=ft.AnimationCurve.EASE_IN,
+        expand=True,
+    )
     area = ft.Container(troca, expand=True, padding=ft.Padding.only(left=20, right=24, top=18, bottom=16))
-    entrada_opacidade = ft.Animation(260, ft.AnimationCurve.EASE_OUT)
-    entrada_posicao = ft.Animation(340, ft.AnimationCurve.EASE_OUT_CUBIC)
+    trocas = {"n": 0}
+
+    async def subir(conteudo: ft.Container) -> None:
+        await asyncio.sleep(0.03)
+        conteudo.offset = ft.Offset(0, 0)
+        conteudo.update()
 
     def mostrar(indice: int) -> None:
         tela = telas[indice]
         tela.recarregar()
-        troca.animate_opacity = None
-        troca.animate_offset = None
-        troca.opacity = 0
-        troca.offset = ft.Offset(0, 0.025)
-        troca.content = tela
+        trocas["n"] += 1
+        conteudo = ft.Container(
+            tela,
+            expand=True,
+            key=f"tela-{indice}-{trocas['n']}",
+            offset=ft.Offset(0, 0.035),
+            animate_offset=ft.Animation(int(DURACAO * 1.2), ft.AnimationCurve.EASE_OUT_CUBIC),
+        )
+        troca.content = conteudo
         page.update()
-        troca.animate_opacity = entrada_opacidade
-        troca.animate_offset = entrada_posicao
-        troca.opacity = 1
-        troca.offset = ft.Offset(0, 0)
-        page.update()
+        page.run_task(subir, conteudo)
 
     def escuro() -> bool:
         if page.theme_mode == ft.ThemeMode.SYSTEM:
@@ -175,7 +190,7 @@ def main(page: ft.Page):
         )
         layout = ft.Row([trilho, area], expand=True, spacing=0)
     telas[0].recarregar()
-    troca.content = telas[0]
+    troca.content = ft.Container(telas[0], expand=True, key="tela-0")
     time.sleep(max(0.0, 0.9 - (time.monotonic() - inicio_carga)))
     raiz.content = layout
     page.update()
