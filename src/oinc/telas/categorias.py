@@ -11,6 +11,9 @@ from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.saldo import totais_categorias
 from oinc.telas.componentes import (
+    estilo_tooltip,
+    tooltip_barras,
+    tooltip_linhas,
     CORES,
     ICONES,
     SeletorMes,
@@ -296,7 +299,7 @@ class TelaCategorias(ft.Column):
                             width=26,
                             color=categoria.cor if i == len(pontos) - 1 else ft.Colors.with_opacity(0.45, categoria.cor),
                             border_radius=8,
-                            tooltip=fc.BarChartRodTooltip(text=f"{MESES[m - 1]}\n{formatar(v)}"),
+                            tooltip=fc.BarChartRodTooltip(text=f"{MESES[m - 1]}\n{formatar(v)}", text_style=estilo_tooltip()),
                         )
                     ],
                 )
@@ -313,6 +316,7 @@ class TelaCategorias(ft.Column):
             ),
             horizontal_grid_lines=None,
             vertical_grid_lines=None,
+            tooltip=tooltip_barras(),
             interactive=True,
             expand=True,
         )

@@ -69,3 +69,13 @@ def test_melhor_mes_do_ano(con):
     lancar(con, "receita", 10000, "2026-11-01", "Salário")
     lancar(con, "receita", 50000, "2026-12-01", "Salário")
     assert any(d.texto == "Melhor mês do ano até agora" for d in dicas(con, 2026, 12))
+
+
+def test_dica_com_aumento_grande_nao_mostra_porcentagem(con):
+    lancar(con, "despesa", 2500, "2026-11-10", "Aluguel")
+    lancar(con, "despesa", 42200, "2026-12-10", "Aluguel")
+    lancar(con, "despesa", 50000, "2026-11-10", "Outros gastos")
+    textos = [d.texto for d in dicas(con, 2026, 12)]
+    assert textos[0] == "Moradia foi de R$ 25,00 em novembro para R$ 422,00 agora"
+    assert all("Outros gastos" not in t for t in textos)
+    assert dicas(con, 2026, 12)[0].destaque == "Moradia"

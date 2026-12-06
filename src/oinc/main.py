@@ -1,4 +1,5 @@
 import os
+import time
 from pathlib import Path
 
 import flet as ft
@@ -13,7 +14,7 @@ from oinc.telas.graficos import TelaGraficos
 from oinc.telas.inicio import TelaInicio
 from oinc.telas.movimentacoes import TelaMovimentacoes
 from oinc.telas.planejamento import TelaPlanejamento
-from oinc.telas.tema import FONTES, tema_claro, tema_escuro
+from oinc.telas.tema import FONTE_BLACK, FONTES, tema_claro, tema_escuro
 
 ASSETS = str(Path(__file__).resolve().parent / "assets")
 
@@ -42,6 +43,33 @@ def main(page: ft.Page):
     page.dark_theme = tema_escuro()
     page.theme_mode = MODOS.get(preferencias.ler().get("tema"), ft.ThemeMode.SYSTEM)
     page.padding = 0
+
+    carregando = ft.Container(
+        ft.Column(
+            [
+                ft.Image(src="mascote_feliz.svg", width=130, height=130),
+                ft.Text("oinc", size=40, font_family=FONTE_BLACK, color=ft.Colors.PRIMARY),
+                ft.Text("Contando as moedinhas...", color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Container(ft.ProgressBar(width=180, color=ft.Colors.PRIMARY, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, border_radius=6), padding=ft.Padding.only(top=12)),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            alignment=ft.MainAxisAlignment.CENTER,
+            spacing=4,
+        ),
+        alignment=ft.Alignment.CENTER,
+        expand=True,
+        bgcolor=ft.Colors.SURFACE,
+    )
+    raiz = ft.AnimatedSwitcher(
+        carregando,
+        transition=ft.AnimatedSwitcherTransition.FADE,
+        duration=450,
+        switch_in_curve=ft.AnimationCurve.EASE_OUT,
+        expand=True,
+    )
+    page.add(raiz)
+    page.update()
+    inicio_carga = time.monotonic()
 
     con = conectar()
     nomes = [n for n, _, _ in DESTINOS]
@@ -112,7 +140,7 @@ def main(page: ft.Page):
             selected_index=0,
             on_change=lambda e: mostrar(e.control.selected_index),
         )
-        page.add(ft.SafeArea(area, expand=True))
+        layout = ft.SafeArea(area, expand=True)
     else:
         trilho = ft.NavigationRail(
             destinations=[
@@ -132,8 +160,12 @@ def main(page: ft.Page):
             on_change=lambda e: mostrar(e.control.selected_index),
             scrollable=True,
         )
-        page.add(ft.Row([trilho, area], expand=True, spacing=0))
-    mostrar(0)
+        layout = ft.Row([trilho, area], expand=True, spacing=0)
+    telas[0].recarregar()
+    troca.content = ft.Container(telas[0], expand=True, key="0")
+    time.sleep(max(0.0, 0.9 - (time.monotonic() - inicio_carga)))
+    raiz.content = layout
+    page.update()
 
 
 def executar():

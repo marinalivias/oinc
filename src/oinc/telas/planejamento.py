@@ -10,7 +10,7 @@ from oinc.repositorios.categorias import RepositorioCategorias
 from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
 from oinc.servicos.previsao import TIPOS_AJUSTE, Ajuste, base_mensal, projetar
-from oinc.telas.componentes import avisar, bolinha, cartao, confirmar, titulo, vazio
+from oinc.telas.componentes import avisar, bolinha, cartao, confirmar, titulo, vazio, estilo_tooltip, tooltip_barras, tooltip_linhas
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BOLD, FONTE_SEMI
 from oinc.util import MESES, formatar, para_centavos, somar_meses
 
@@ -170,7 +170,7 @@ class TelaPlanejamento(ft.Column):
                     fc.LineChartDataPoint(
                         i,
                         round(m.saldo / 100, 2),
-                        tooltip=fc.LineChartDataPointTooltip(text=f"{m.nome}\n{formatar(m.saldo)}"),
+                        tooltip=fc.LineChartDataPointTooltip(text=f"{m.nome}\n{formatar(m.saldo)}", text_style=estilo_tooltip()),
                     )
                     for i, m in enumerate(pontos)
                 ],
@@ -203,6 +203,7 @@ class TelaPlanejamento(ft.Column):
             horizontal_grid_lines=fc.ChartGridLines(color=ft.Colors.OUTLINE_VARIANT, width=1, dash_pattern=[3, 3]),
             vertical_grid_lines=None,
             baseline_y=0,
+            tooltip=tooltip_linhas(),
             interactive=True,
             expand=True,
         )

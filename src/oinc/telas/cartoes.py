@@ -9,6 +9,9 @@ from oinc.modelos import Conta
 from oinc.repositorios.contas import RepositorioContas
 from oinc.servicos import cartao as servico
 from oinc.telas.componentes import (
+    estilo_tooltip,
+    tooltip_barras,
+    tooltip_linhas,
     COR_DESPESA,
     COR_RECEITA,
     CampoData,
@@ -260,7 +263,7 @@ class TelaCartoes(ft.Column):
                                 ft.Colors.with_opacity(0.35, ft.Colors.PRIMARY) if i > 5 else ft.Colors.with_opacity(0.6, ft.Colors.PRIMARY)
                             ),
                             border_radius=6,
-                            tooltip=fc.BarChartRodTooltip(text=f"{MESES[h.mes - 1]}\n{formatar(h.total)}"),
+                            tooltip=fc.BarChartRodTooltip(text=f"{MESES[h.mes - 1]}\n{formatar(h.total)}", text_style=estilo_tooltip()),
                         )
                     ],
                 )
@@ -277,6 +280,7 @@ class TelaCartoes(ft.Column):
             ),
             horizontal_grid_lines=None,
             vertical_grid_lines=None,
+            tooltip=tooltip_barras(),
             interactive=True,
             expand=True,
         )

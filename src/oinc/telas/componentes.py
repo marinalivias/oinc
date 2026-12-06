@@ -2,6 +2,7 @@ from datetime import date, datetime, timedelta
 from typing import Callable
 
 import flet as ft
+import flet_charts as fc
 
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import formatar_data, nome_mes, para_data, somar_meses
@@ -274,3 +275,36 @@ class CampoData(ft.TextField):
 
     def data_iso(self) -> str:
         return para_data(self.value).isoformat()
+
+
+def estilo_tooltip() -> ft.TextStyle:
+    return ft.TextStyle(color=ft.Colors.ON_INVERSE_SURFACE, size=12, font_family=FONTE_SEMI)
+
+
+def tooltip_barras():
+    return fc.BarChartTooltip(bgcolor=ft.Colors.INVERSE_SURFACE, border_radius=10, padding=ft.Padding.symmetric(horizontal=10, vertical=6), fit_inside_horizontally=True, fit_inside_vertically=True)
+
+
+def tooltip_linhas():
+    return fc.LineChartTooltip(bgcolor=ft.Colors.INVERSE_SURFACE, border_radius=10, padding=ft.Padding.symmetric(horizontal=10, vertical=6), fit_inside_horizontally=True, fit_inside_vertically=True)
+
+
+def texto_destacado(texto: str, destaque: str | None, cor: str | None, **kwargs) -> ft.Text:
+    if not destaque or destaque not in texto:
+        return ft.Text(texto, **kwargs)
+    antes, _, depois = texto.partition(destaque)
+    return ft.Text(
+        spans=[
+            ft.TextSpan(antes),
+            ft.TextSpan(
+                destaque,
+                style=ft.TextStyle(
+                    color=cor or ft.Colors.PRIMARY,
+                    font_family=FONTE_BOLD,
+                    bgcolor=ft.Colors.with_opacity(0.16, cor or ft.Colors.PRIMARY),
+                ),
+            ),
+            ft.TextSpan(depois),
+        ],
+        **kwargs,
+    )

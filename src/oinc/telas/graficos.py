@@ -5,7 +5,7 @@ import flet as ft
 import flet_charts as fc
 
 from oinc.servicos.anual import categorias_ano, historico, medias, meses_do_ano, por_metodo
-from oinc.telas.componentes import bolinha, cartao, titulo, vazio
+from oinc.telas.componentes import bolinha, cartao, titulo, vazio, estilo_tooltip, tooltip_barras, tooltip_linhas
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar
 
@@ -136,7 +136,7 @@ class TelaGraficos(ft.Column):
                                 width=7,
                                 color=cor,
                                 border_radius=3,
-                                tooltip=fc.BarChartRodTooltip(text=f"{MESES[mes - 1]}\n{nome}: {formatar(valor)}"),
+                                tooltip=fc.BarChartRodTooltip(text=f"{MESES[mes - 1]}\n{nome}: {formatar(valor)}", text_style=estilo_tooltip()),
                             )
                             for valor, cor, nome in (
                                 (r.receitas, ft.Colors.SECONDARY, "Entrou"),
@@ -159,7 +159,8 @@ class TelaGraficos(ft.Column):
                 ),
                 horizontal_grid_lines=fc.ChartGridLines(color=ft.Colors.OUTLINE_VARIANT, width=1, dash_pattern=[3, 3]),
                 vertical_grid_lines=None,
-                interactive=True,
+                tooltip=tooltip_barras(),
+            interactive=True,
                 expand=True,
             )
 

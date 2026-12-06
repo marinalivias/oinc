@@ -24,7 +24,8 @@ Os dados ficam num banco SQLite no próprio computador. Não tem login, servidor
 - **Tela inicial:**
   - saldo e evolução no mês
   - porquinho que reage ao mês
-  - quanto ainda dá para gastar por dia
+  - visão do mês ou do ano inteiro
+  - quanto ainda falta pagar no mês
   - contas do mês
   - dicas comparando com o mês anterior
 - Modo claro e escuro

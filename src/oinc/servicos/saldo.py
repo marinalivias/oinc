@@ -79,7 +79,10 @@ def saldo_total(con: sqlite3.Connection, ate: str | None = None) -> int:
 
 
 def resumo_mes(con: sqlite3.Connection, ano: int, mes: int) -> ResumoMes:
-    inicio, fim = intervalo_mes(ano, mes)
+    return resumo_periodo(con, *intervalo_mes(ano, mes))
+
+
+def resumo_periodo(con: sqlite3.Connection, inicio: str, fim: str) -> ResumoMes:
     linha = con.execute(
         """
         SELECT COALESCE(SUM(CASE WHEN tipo = 'receita' THEN valor END), 0) AS receitas,
@@ -181,3 +184,26 @@ def totais_categorias(con: sqlite3.Connection, inicio: str, fim: str) -> dict[st
         (inicio, fim),
     ).fetchall()
     return {l["id"]: (l["total"], l["qtd"]) for l in linhas}
+
+
+def gastos_por_mes(con: sqlite3.Connection, ano: int) -> dict[int, int]:
+    linhas = con.execute(
+        """
+        SELECT CAST(substr(data, 6, 2) AS INTEGER) AS mes, SUM(valor) AS total FROM movimentacao
+        WHERE excluido = 0 AND tipo = 'despesa' AND data >= ? AND data < ?
+        GROUP BY mes
+        """,
+        (f"{ano}-01-01", f"{ano + 1}-01-01"),
+    ).fetchall()
+    return {l["mes"]: l["total"] for l in linhas}
+
+
+def evolucao_ano(con: sqlite3.Connection, ano: int, ate_mes: int) -> list[tuple[int, int]]:
+    pontos = [(0, saldo_total(con, ate=f"{ano}-01-01"))]
+    for mes in range(1, ate_mes + 1):
+        fim = f"{ano + 1}-01-01" if mes == 12 else f"{ano}-{mes + 1:02d}-01"
+        hoje = date.today()
+        if (ano, mes) == (hoje.year, hoje.month):
+            fim = amanha()
+        pontos.append((mes, saldo_total(con, ate=fim)))
+    return pontos
