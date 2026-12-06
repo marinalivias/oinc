@@ -1,6 +1,7 @@
 import asyncio
 import os
 import time
+from datetime import date
 from pathlib import Path
 
 import flet as ft
@@ -15,7 +16,7 @@ from oinc.telas.graficos import TelaGraficos
 from oinc.telas.inicio import TelaInicio
 from oinc.telas.movimentacoes import TelaMovimentacoes
 from oinc.telas.planejamento import TelaPlanejamento
-from oinc.telas.tema import FONTE_BLACK, FONTES, tema_claro, tema_escuro
+from oinc.telas.tema import FONTES, tema_claro, tema_escuro
 
 ASSETS = str(Path(__file__).resolve().parent / "assets")
 
@@ -91,21 +92,6 @@ async def main(page: ft.Page):
         animate_opacity=ft.Animation(ms(160), ft.AnimationCurve.EASE_OUT),
         animate_scale=ft.Animation(ms(160), ft.AnimationCurve.EASE_IN),
     )
-    nome = ft.Container(
-        ft.Column(
-            [
-                ft.Text("oinc", size=46, font_family=FONTE_BLACK, color=ft.Colors.PRIMARY),
-                ft.Text("seu dinheiro, do seu jeito", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
-            ],
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=0,
-        ),
-        opacity=0,
-        offset=ft.Offset(0, 0.4),
-        animate_opacity=ft.Animation(ms(380), ft.AnimationCurve.EASE_OUT),
-        animate_offset=ft.Animation(ms(460), ft.AnimationCurve.EASE_OUT_CUBIC),
-    )
-
     def centro(controle):
         return ft.Container(controle, alignment=ft.Alignment.CENTER, expand=True)
 
@@ -115,12 +101,7 @@ async def main(page: ft.Page):
             + [centro(a) for a in aneis]
             + [
                 centro(
-                    ft.Column(
-                        [ft.Stack([porco, moeda], width=150, height=150), nome],
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        alignment=ft.MainAxisAlignment.CENTER,
-                        spacing=4,
-                    )
+                    ft.Stack([porco, moeda], width=150, height=150)
                 )
             ],
             expand=True,
@@ -165,29 +146,27 @@ async def main(page: ft.Page):
     await tempo(0.14)
     porco.animate_scale = ft.Animation(ms(380), ft.AnimationCurve.ELASTIC_OUT)
     porco.scale = 1
-    nome.opacity = 1
-    nome.offset = ft.Offset(0, 0)
     page.update()
     inicio_carga = time.monotonic()
 
     con = conectar()
     nomes = [n for n, _, _ in DESTINOS]
 
-    def ir_para(nome: str) -> None:
+    def ir_para(nome: str, forcar: bool = False) -> None:
         indice = nomes.index(nome)
         for navegacao in (trilho, page.navigation_bar):
             if navegacao is not None:
                 navegacao.selected_index = indice
-        mostrar(indice)
+        mostrar(indice, forcar)
 
     def abrir_mes(ano: int, mes: int) -> None:
         inicio.seletor.definir(ano, mes)
-        ir_para("Início")
+        ir_para("Início", forcar=True)
 
     def abrir_lancamentos(conta_id: str) -> None:
         lancamentos.filtro_conta.value = conta_id
         lancamentos.busca.value = ""
-        ir_para("Lançamentos")
+        ir_para("Lançamentos", forcar=True)
 
     inicio = TelaInicio(page, con, ir_para)
     lancamentos = TelaMovimentacoes(page, con)
@@ -202,41 +181,49 @@ async def main(page: ft.Page):
         TelaCategorias(page, con),
     ]
     trilho = None
-    troca = ft.AnimatedSwitcher(
-        ft.Container(),
-        transition=ft.AnimatedSwitcherTransition.FADE,
-        duration=40,
-        reverse_duration=40,
-        expand=True,
-    )
-    area = ft.Container(troca, expand=True, padding=ft.Padding.only(left=20, right=24, top=18, bottom=16))
-    trocas = {"n": 0}
+    ESCONDIDA = ft.Offset(0, 0.025)
 
-    async def subir(conteudo: ft.Container) -> None:
-        await asyncio.sleep(0.02)
-        conteudo.offset = ft.Offset(0, 0)
-        conteudo.opacity = 1
-        conteudo.update()
-
-    def nova_tela(tela, chave: str) -> ft.Container:
+    def camada(tela) -> ft.Container:
         return ft.Container(
             tela,
-            expand=True,
-            key=chave,
-            offset=ft.Offset(0, 0.03),
+            left=0,
+            right=0,
+            top=0,
+            bottom=0,
+            offset=ESCONDIDA,
             opacity=0.0,
-            animate_offset=ft.Animation(int(DURACAO * 1.3), ft.AnimationCurve.EASE_OUT_CUBIC),
+            ignore_interactions=True,
+            animate_offset=ft.Animation(int(DURACAO * 1.2), ft.AnimationCurve.EASE_OUT_CUBIC),
             animate_opacity=ft.Animation(DURACAO, ft.AnimationCurve.EASE_OUT),
         )
 
-    def mostrar(indice: int) -> None:
-        tela = telas[indice]
-        tela.recarregar()
-        trocas["n"] += 1
-        conteudo = nova_tela(tela, f"tela-{indice}-{trocas['n']}")
-        troca.content = conteudo
+    camadas = [camada(t) for t in telas]
+    pilha = ft.Stack(camadas, expand=True)
+    area = ft.Container(pilha, expand=True, padding=ft.Padding.only(left=20, right=24, top=18, bottom=16))
+    versoes: dict[int, tuple] = {}
+    atual = {"indice": None}
+
+    def versao_dados() -> tuple:
+        return (con.total_changes, date.today())
+
+    def preparar(indice: int, forcar: bool = False) -> None:
+        if forcar or versoes.get(indice) != versao_dados():
+            telas[indice].recarregar()
+            versoes[indice] = versao_dados()
+
+    def exibir(indice: int) -> None:
+        anterior = atual["indice"]
+        if anterior is not None and anterior != indice:
+            velha = camadas[anterior]
+            velha.opacity, velha.offset, velha.ignore_interactions = 0.0, ESCONDIDA, True
+        nova = camadas[indice]
+        nova.opacity, nova.offset, nova.ignore_interactions = 1.0, ft.Offset(0, 0), False
+        atual["indice"] = indice
+
+    def mostrar(indice: int, forcar: bool = False) -> None:
+        preparar(indice, forcar)
+        exibir(indice)
         page.update()
-        page.run_task(subir, conteudo)
 
     def escuro() -> bool:
         if page.theme_mode == ft.ThemeMode.SYSTEM:
@@ -286,19 +273,19 @@ async def main(page: ft.Page):
             scrollable=True,
         )
         layout = ft.Row([trilho, area], expand=True, spacing=0)
-    telas[0].recarregar()
-    conteudo_inicial = nova_tela(telas[0], "tela-0")
-    troca.content = conteudo_inicial
+    preparar(0)
     await asyncio.sleep(max(0.0, 0.55 * FATOR - (time.monotonic() - inicio_carga)))
     raiz.content = layout
     page.update()
-    page.run_task(subir, conteudo_inicial)
-
+    await asyncio.sleep(0.03)
+    exibir(0)
+    page.update()
 
 def executar():
     if os.getenv("OINC_WEB"):
         ft.run(main, view=ft.AppView.WEB_BROWSER, port=int(os.getenv("OINC_PORTA", "8550")), assets_dir=ASSETS)
     else:
+        os.environ.setdefault("FLET_NO_IMPELLER", "1")
         ft.run(main, view=ft.AppView.FLET_APP_HIDDEN, assets_dir=ASSETS)
 
 

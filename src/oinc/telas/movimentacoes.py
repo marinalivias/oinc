@@ -262,9 +262,7 @@ class BarraRapida(ft.Container):
         self.campo = ft.TextField(
             hint_text="Gastei quanto? Ex.: 4 vendinha",
             prefix_icon=ft.Icons.BOLT_ROUNDED,
-            text_vertical_align=ft.VerticalAlignment.CENTER,
-            content_padding=ft.Padding.symmetric(horizontal=14, vertical=0),
-            height=56,
+            content_padding=ft.Padding.symmetric(horizontal=14, vertical=20),
             border_radius=RAIO,
             filled=True,
             fill_color=ft.Colors.SURFACE_CONTAINER_LOW,
@@ -272,7 +270,7 @@ class BarraRapida(ft.Container):
             focused_border_color=ft.Colors.PRIMARY,
             on_change=self.prever,
             on_submit=self.enviar,
-            suffix=ft.IconButton(ft.Icons.SEND_ROUNDED, tooltip="Salvar", on_click=self.enviar),
+            suffix_icon=ft.IconButton(ft.Icons.SEND_ROUNDED, tooltip="Salvar", on_click=self.enviar),
             expand=True,
         )
         super().__init__(ft.Column([ft.Row([self.campo]), self.dica, self.ajuda], spacing=2))
@@ -378,9 +376,7 @@ class TelaMovimentacoes(ft.Column):
         self.busca = ft.TextField(
             hint_text="Buscar em todos os meses (ex.: vendinha)",
             prefix_icon=ft.Icons.SEARCH_ROUNDED,
-            text_vertical_align=ft.VerticalAlignment.CENTER,
-            content_padding=ft.Padding.symmetric(horizontal=12, vertical=0),
-            height=48,
+            content_padding=ft.Padding.symmetric(horizontal=12, vertical=14),
             border_radius=RAIO,
             on_change=lambda _: self.atualizar(),
             width=340,
