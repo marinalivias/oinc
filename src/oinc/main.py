@@ -343,7 +343,7 @@ async def main(page: ft.Page):
             label_behavior=ft.NavigationBarLabelBehavior.ALWAYS_SHOW,
             on_change=lambda e: mostrar(BARRA[e.control.selected_index]),
         )
-        layout = area
+        layout = ft.SafeArea(area, avoid_intrusions_bottom=False, expand=True)
     else:
         trilho = ft.NavigationRail(
             destinations=[
