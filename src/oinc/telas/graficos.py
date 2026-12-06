@@ -1,11 +1,10 @@
 import sqlite3
-from datetime import date
 
 import flet as ft
 import flet_charts as fc
 
 from oinc.servicos.anual import categorias_ano, historico, medias, meses_do_ano, por_metodo
-from oinc.telas.componentes import bolinha, cartao, titulo, vazio, estilo_tooltip, tooltip_barras, tooltip_linhas
+from oinc.telas.componentes import SeletorPeriodo, bolinha, cartao, estilo_tooltip, linha_filtros, titulo, tooltip_barras, tooltip_linhas, vazio
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar
 
@@ -22,8 +21,7 @@ class TelaGraficos(ft.Column):
         self._page = page
         self.con = con
         self.abrir_mes = abrir_mes
-        self.ano = date.today().year
-        self.rotulo_ano = ft.Text(str(self.ano), size=16, font_family=FONTE_SEMI)
+        self.seletor = SeletorPeriodo(lambda *_: self.atualizar(), modos=("ano",))
         self.medias = ft.ResponsiveRow(spacing=12, run_spacing=12)
         self.barras = ft.Container(height=230)
         self.categorias = ft.Column(spacing=8)
@@ -31,14 +29,7 @@ class TelaGraficos(ft.Column):
         self.historico = ft.Column(spacing=0)
         self.controls = [
             titulo("Gráficos"),
-            ft.Row(
-                [
-                    ft.IconButton(ft.Icons.CHEVRON_LEFT, tooltip="Ano anterior", on_click=lambda _: self.mudar(-1)),
-                    ft.Container(self.rotulo_ano, width=70, alignment=ft.Alignment.CENTER),
-                    ft.IconButton(ft.Icons.CHEVRON_RIGHT, tooltip="Próximo ano", on_click=lambda _: self.mudar(1)),
-                ],
-                spacing=0,
-            ),
+            linha_filtros(self.seletor),
             self.medias,
             cartao(
                 ft.Column(
@@ -77,16 +68,15 @@ class TelaGraficos(ft.Column):
     def legenda(cor, texto):
         return ft.Row([ft.Container(width=12, height=12, bgcolor=cor, border_radius=4), ft.Text(texto, size=12)], spacing=6)
 
-    def mudar(self, quantidade: int) -> None:
-        self.ano += quantidade
-        self.atualizar()
+    @property
+    def ano(self) -> int:
+        return self.seletor.ano
 
     def atualizar(self, *_):
         self.recarregar()
         self._page.update()
 
     def recarregar(self) -> None:
-        self.rotulo_ano.value = str(self.ano)
         meses = meses_do_ano(self.con, self.ano)
         m = medias([r for _, r in meses])
         resultado = sum(r.resultado for _, r in meses)

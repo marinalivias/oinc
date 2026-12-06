@@ -62,4 +62,11 @@ A ideia é registrar gastos pelo celular e juntar com o desktop sem depender de 
 - Todo registro tem `atualizado_em`. Em conflito, vale a edição mais recente.
 - As categorias padrão e a conta Carteira têm ids fixos (UUID v5), então são iguais em qualquer aparelho e não duplicam.
 
-O plano para a sincronização é cada aparelho exportar o que mudou desde a última vez para um arquivo JSON numa pasta compartilhada (Syncthing, por exemplo), e o outro aparelho ler e mesclar. O arquivo `.db` não deve ser sincronizado direto, porque pode corromper com edições nos dois lados.
+A troca de dados é feita por arquivo (`servicos/troca.py`). O app exporta um JSON com os lançamentos e movimentos de cofrinho do período escolhido, incluindo os excluídos, junto com todas as contas, categorias, cofrinhos e contas fixas. Ao importar:
+
+- registro com id novo entra;
+- registro com o mesmo id só é atualizado se o `atualizado_em` do arquivo for mais recente;
+- conta, categoria, cofrinho ou conta fixa com o mesmo nome e id diferente é tratado como o mesmo registro, para não duplicar quando os dois aparelhos criaram a mesma conta;
+- lançamento com o mesmo `origem_id` (mesmo extrato importado nos dois aparelhos) também é tratado como o mesmo.
+
+O arquivo `.db` não deve ser copiado direto entre aparelhos, porque pode corromper com edições nos dois lados.

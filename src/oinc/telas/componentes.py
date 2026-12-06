@@ -208,37 +208,137 @@ def etiqueta(texto: str, cor: str) -> ft.Container:
     )
 
 
-class SeletorMes(ft.Row):
-    def __init__(self, ao_mudar: Callable[[int, int], None]):
+ALTURA_FILTRO = 44
+
+
+def pilula(conteudo: ft.Control, **kwargs) -> ft.Container:
+    return ft.Container(
+        conteudo,
+        height=ALTURA_FILTRO,
+        padding=ft.Padding.symmetric(horizontal=2),
+        border_radius=ALTURA_FILTRO,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+        **kwargs,
+    )
+
+
+def segmento(chave: str, texto: str) -> ft.Segment:
+    return ft.Segment(
+        chave,
+        label=ft.Container(ft.Text(texto, no_wrap=True, text_align=ft.TextAlign.CENTER), width=len(texto) * 8 + 12, alignment=ft.Alignment.CENTER),
+    )
+
+
+def estilo_segmentos() -> ft.ButtonStyle:
+    return ft.ButtonStyle(
+        padding=ft.Padding.symmetric(horizontal=16, vertical=12),
+        visual_density=ft.VisualDensity.STANDARD,
+    )
+
+
+class Navegador(ft.Container):
+    def __init__(self, ao_mover: Callable[[int], None], largura: int = 170, anterior: str = "Anterior", proximo: str = "Próximo"):
+        self.rotulo = ft.Text(size=15, font_family=FONTE_SEMI, text_align=ft.TextAlign.CENTER, no_wrap=True)
+        self.dica_anterior = ft.IconButton(ft.Icons.CHEVRON_LEFT_ROUNDED, icon_size=20, tooltip=anterior, on_click=lambda _: ao_mover(-1))
+        self.dica_proximo = ft.IconButton(ft.Icons.CHEVRON_RIGHT_ROUNDED, icon_size=20, tooltip=proximo, on_click=lambda _: ao_mover(1))
+        conteudo = pilula(
+            ft.Row(
+                [self.dica_anterior, ft.Container(self.rotulo, width=largura, alignment=ft.Alignment.CENTER), self.dica_proximo],
+                spacing=0,
+                tight=True,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            )
+        )
+        super().__init__(conteudo)
+
+
+class SeletorPeriodo(ft.Row):
+    def __init__(self, ao_mudar: Callable[[int, int], None], modos: tuple[str, ...] = ("mes",)):
         hoje = date.today()
         self.ano, self.mes = hoje.year, hoje.month
         self.ao_mudar = ao_mudar
-        self.rotulo = ft.Text(nome_mes(self.ano, self.mes), size=16, font_family=FONTE_SEMI)
-        self.hoje = ft.TextButton("Voltar para hoje", icon=ft.Icons.TODAY_ROUNDED, on_click=self.voltar, visible=False)
-        super().__init__(
-            controls=[
-                ft.IconButton(ft.Icons.CHEVRON_LEFT, tooltip="Mês anterior", on_click=lambda _: self.mover(-1)),
-                ft.Container(self.rotulo, width=170, alignment=ft.Alignment.CENTER),
-                ft.IconButton(ft.Icons.CHEVRON_RIGHT, tooltip="Próximo mês", on_click=lambda _: self.mover(1)),
-                self.hoje,
-            ],
-            spacing=0,
+        self.modos = modos
+        self.modo = ft.SegmentedButton(
+            segments=[segmento(m, "Mês" if m == "mes" else "Ano") for m in modos],
+            selected=[modos[0]],
+            show_selected_icon=False,
+            style=estilo_segmentos(),
+            on_change=lambda _: self._trocar_modo(),
+            visible=len(modos) > 1,
         )
+        self.navegador = Navegador(self.mover, largura=170)
+        self.hoje = ft.TextButton("Hoje", icon=ft.Icons.TODAY_ROUNDED, on_click=self.voltar, visible=False)
+        super().__init__(
+            controls=[self.modo, self.navegador, self.hoje],
+            spacing=12,
+            run_spacing=12,
+            wrap=True,
+            tight=True,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+        self._mostrar()
+
+    def por_ano(self) -> bool:
+        return self.modo.selected[0] == "ano"
+
+    def usar_modo(self, modo: str) -> None:
+        if modo in self.modos:
+            self.modo.selected = [modo]
+            self._mostrar()
+
+    def _trocar_modo(self) -> None:
+        self._mostrar()
+        self.ao_mudar(self.ano, self.mes)
+
+    def _mostrar(self) -> None:
+        atual = date.today()
+        if self.por_ano():
+            self.navegador.rotulo.value = str(self.ano)
+            self.navegador.dica_anterior.tooltip, self.navegador.dica_proximo.tooltip = "Ano anterior", "Próximo ano"
+            self.hoje.visible = self.ano != atual.year
+        else:
+            self.navegador.rotulo.value = nome_mes(self.ano, self.mes)
+            self.navegador.dica_anterior.tooltip, self.navegador.dica_proximo.tooltip = "Mês anterior", "Próximo mês"
+            self.hoje.visible = (self.ano, self.mes) != (atual.year, atual.month)
 
     def definir(self, ano: int, mes: int) -> None:
         self.ano, self.mes = ano, mes
-        self.rotulo.value = nome_mes(ano, mes)
-        atual = date.today()
-        self.hoje.visible = (ano, mes) != (atual.year, atual.month)
+        if self.por_ano() and "mes" in self.modos:
+            self.modo.selected = ["mes"]
+        self._mostrar()
 
     def voltar(self, _=None) -> None:
         atual = date.today()
-        self.definir(atual.year, atual.month)
+        self.ano, self.mes = atual.year, atual.month
+        self._mostrar()
         self.ao_mudar(self.ano, self.mes)
 
     def mover(self, quantidade: int) -> None:
-        self.definir(*somar_meses(self.ano, self.mes, quantidade))
+        if self.por_ano():
+            self.ano += quantidade
+        else:
+            self.ano, self.mes = somar_meses(self.ano, self.mes, quantidade)
+        self._mostrar()
         self.ao_mudar(self.ano, self.mes)
+
+
+SeletorMes = SeletorPeriodo
+
+
+def linha_filtros(*controles: ft.Control) -> ft.Row:
+    return ft.Row(list(controles), spacing=12, run_spacing=12, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+
+
+def estilo_filtro() -> dict:
+    return dict(
+        border_radius=ALTURA_FILTRO,
+        filled=True,
+        fill_color=ft.Colors.SURFACE_CONTAINER_LOW,
+        border_color=ft.Colors.OUTLINE_VARIANT,
+        focused_border_color=ft.Colors.PRIMARY,
+        text_size=14,
+    )
 
 
 class CampoData(ft.TextField):

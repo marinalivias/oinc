@@ -11,7 +11,7 @@ from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
 from oinc import preferencias
 from oinc.servicos.previsao import ENTRADAS, TIPOS_AJUSTE, Ajuste, base_mensal, projetar
-from oinc.telas.componentes import avisar, bolinha, cartao, confirmar, titulo, vazio, estilo_tooltip, tooltip_barras, tooltip_linhas, ComoFunciona
+from oinc.telas.componentes import estilo_segmentos, segmento, avisar, bolinha, cartao, confirmar, titulo, vazio, estilo_tooltip, tooltip_barras, tooltip_linhas, ComoFunciona
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BOLD, FONTE_SEMI
 from oinc.util import MESES, formatar, para_centavos, somar_meses
 
@@ -31,11 +31,13 @@ class TelaPlanejamento(ft.Column):
         self.ajustes: list[Ajuste] = []
         self.horizonte = ft.SegmentedButton(
             segments=[
-                ft.Segment("3", label=ft.Text("3 meses")),
-                ft.Segment("6", label=ft.Text("6 meses")),
-                ft.Segment("12", label=ft.Text("12 meses")),
+                segmento("3", "3 meses"),
+                segmento("6", "6 meses"),
+                segmento("12", "12 meses"),
             ],
             selected=["6"],
+            show_selected_icon=False,
+            style=estilo_segmentos(),
             on_change=lambda _: self.atualizar(),
         )
         self.cofrinhos = ft.Switch(label="Somar o dinheiro dos cofrinhos", value=True, on_change=lambda _: self.atualizar())

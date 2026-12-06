@@ -9,6 +9,7 @@ from oinc.modelos import Conta
 from oinc.repositorios.categorias import RepositorioCategorias
 from oinc.repositorios.contas import RepositorioContas
 from oinc.telas.componentes import COR_DESPESA, COR_RECEITA, avisar, informar
+from oinc.telas.troca import seletor_arquivos
 from oinc.telas.tema import FONTE_BOLD, FONTE_SEMI
 from oinc.util import formatar, formatar_data
 
@@ -42,12 +43,7 @@ def conta_do_banco(con: sqlite3.Connection, banco: str, info=None) -> str:
 
 
 async def importar_extratos(page: ft.Page, con: sqlite3.Connection, ao_terminar) -> None:
-    seletor = next((s for s in page.services if isinstance(s, ft.FilePicker)), None)
-    if seletor is None:
-        seletor = ft.FilePicker()
-        page.services.append(seletor)
-        page.update()
-    arquivos = await seletor.pick_files(
+    arquivos = await seletor_arquivos(page).pick_files(
         dialog_title="Escolha extratos e faturas (PDF ou CSV do Nubank, PDF do Mercado Pago)",
         allowed_extensions=["pdf", "csv"],
         allow_multiple=True,

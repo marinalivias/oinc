@@ -15,7 +15,9 @@ from oinc.telas.componentes import (
     COR_DESPESA,
     COR_RECEITA,
     CampoData,
-    SeletorMes,
+    SeletorPeriodo,
+    estilo_filtro,
+    linha_filtros,
     avisar,
     bolinha,
     cartao,
@@ -365,19 +367,21 @@ class TelaMovimentacoes(ft.Column):
         self.con = con
         self.repo = RepositorioMovimentacoes(con)
         self.varias_contas = False
-        self.seletor = SeletorMes(lambda *_: self.atualizar())
+        self.seletor = SeletorPeriodo(lambda *_: self.atualizar())
         self.filtro_conta = ft.Dropdown(
-            label="Conta",
-            width=200,
+            leading_icon=ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED,
+            width=230,
             dense=True,
+            content_padding=ft.Padding.symmetric(horizontal=12, vertical=10),
+            **estilo_filtro(),
             value=TODAS,
             on_select=lambda _: self.atualizar(),
         )
         self.busca = ft.TextField(
             hint_text="Buscar em todos os meses (ex.: vendinha)",
             prefix_icon=ft.Icons.SEARCH_ROUNDED,
-            content_padding=ft.Padding.symmetric(horizontal=12, vertical=14),
-            border_radius=RAIO,
+            content_padding=ft.Padding.symmetric(horizontal=12, vertical=12),
+            **estilo_filtro(),
             on_change=lambda _: self.atualizar(),
             width=340,
         )
@@ -399,7 +403,7 @@ class TelaMovimentacoes(ft.Column):
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
             BarraRapida(page, con, self.atualizar),
-            ft.Row([self.seletor, self.filtro_conta, self.busca], wrap=True, spacing=16),
+            linha_filtros(self.seletor, self.filtro_conta, self.busca),
             ft.ResponsiveRow(
                 [
                     ft.Container(ft.Column([self.totais, self.lista], spacing=8), col={"lg": 8}),
@@ -683,7 +687,7 @@ class TelaMovimentacoes(ft.Column):
         contas = RepositorioContas(self.con).listar()
         self.varias_contas = len(contas) > 1
         self.filtro_conta.visible = self.varias_contas
-        self.filtro_conta.options = [ft.DropdownOption(key=TODAS, text="Todas")] + [
+        self.filtro_conta.options = [ft.DropdownOption(key=TODAS, text="Todas as contas")] + [
             ft.DropdownOption(key=c.id, text=c.nome) for c in contas
         ]
         if self.filtro_conta.value not in {o.key for o in self.filtro_conta.options}:

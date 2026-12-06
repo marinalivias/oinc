@@ -15,7 +15,9 @@ from oinc.telas.contas import TelaContas
 from oinc.telas.graficos import TelaGraficos
 from oinc.telas.inicio import TelaInicio
 from oinc.telas.movimentacoes import TelaMovimentacoes
+from oinc.telas.mais import TelaMais
 from oinc.telas.planejamento import TelaPlanejamento
+from oinc.telas.troca import abrir_troca
 from oinc.telas.tema import FONTES, tema_claro, tema_escuro
 
 ASSETS = str(Path(__file__).resolve().parent / "assets")
@@ -34,12 +36,26 @@ DESTINOS = [
 DURACAO = int(os.getenv("OINC_DURACAO", "260"))
 FATOR = DURACAO / 260
 
+DETALHES = [
+    "Resumo do mês",
+    "Tudo o que entrou e saiu",
+    "Faturas e limite",
+    "Previsão, contas fixas e simulações",
+    "O ano mês a mês",
+    "Metas e dinheiro guardado",
+    "Saldo de cada conta",
+    "Onde o dinheiro vai",
+]
+
+CURTOS = {"Lançamentos": "Extrato"}
+
 MODOS = {"claro": ft.ThemeMode.LIGHT, "escuro": ft.ThemeMode.DARK}
 
 
 async def main(page: ft.Page):
     page.title = "Oinc"
-    if not page.web:
+    celular = page.platform in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS) or bool(os.getenv("OINC_CELULAR"))
+    if not page.web and not celular:
         page.window.icon = str(Path(ASSETS) / "icon.png")
         page.window.min_width = 900
         page.window.min_height = 600
@@ -106,20 +122,18 @@ async def main(page: ft.Page):
             ],
             expand=True,
         ),
-        expand=True,
         bgcolor=ft.Colors.SURFACE,
         clip_behavior=ft.ClipBehavior.HARD_EDGE,
+        left=0,
+        right=0,
+        top=0,
+        bottom=0,
+        animate_opacity=ft.Animation(ms(380), ft.AnimationCurve.EASE_OUT),
     )
-    raiz = ft.AnimatedSwitcher(
-        carregando,
-        transition=ft.AnimatedSwitcherTransition.FADE,
-        duration=ms(380),
-        switch_in_curve=ft.AnimationCurve.EASE_OUT,
-        expand=True,
-    )
+    raiz = ft.Stack([carregando], expand=True)
     page.add(raiz)
     page.update()
-    if not page.web:
+    if not page.web and not celular:
         page.window.visible = True
         page.update()
 
@@ -152,12 +166,19 @@ async def main(page: ft.Page):
     con = conectar()
     nomes = [n for n, _, _ in DESTINOS]
 
+    def marcar_navegacao(indice: int) -> None:
+        if trilho is not None and indice < len(DESTINOS):
+            trilho.selected_index = indice
+        if page.navigation_bar is not None:
+            page.navigation_bar.selected_index = BARRA.index(indice) if indice in BARRA else len(BARRA) - 1
+
     def ir_para(nome: str, forcar: bool = False) -> None:
         indice = nomes.index(nome)
-        for navegacao in (trilho, page.navigation_bar):
-            if navegacao is not None:
-                navegacao.selected_index = indice
+        marcar_navegacao(indice)
         mostrar(indice, forcar)
+
+    def abrir_dados() -> None:
+        abrir_troca(page, con, lambda: mostrar(atual["indice"], forcar=True))
 
     def abrir_mes(ano: int, mes: int) -> None:
         inicio.seletor.definir(ano, mes)
@@ -180,6 +201,17 @@ async def main(page: ft.Page):
         TelaContas(page, con, abrir_lancamentos, ir_para),
         TelaCategorias(page, con),
     ]
+    MAIS = len(telas)
+    BARRA = [0, 1, 2, 5, MAIS]
+    telas.append(
+        TelaMais(
+            [(DESTINOS[i][2], DESTINOS[i][0], DETALHES[i], lambda i=i: ir_para(DESTINOS[i][0])) for i in range(len(DESTINOS)) if i not in BARRA]
+            + [
+                (ft.Icons.SYNC_ALT_ROUNDED, "Exportar e importar", "Leve seus dados entre o celular e o computador", abrir_dados),
+                (ft.Icons.CONTRAST_ROUNDED, "Modo claro ou escuro", "Troca as cores do app", lambda: alternar_tema(None)),
+            ]
+        )
+    )
     trilho = None
     ESCONDIDA = ft.Offset(0, 0.025)
 
@@ -199,7 +231,8 @@ async def main(page: ft.Page):
 
     camadas = [camada(t) for t in telas]
     pilha = ft.Stack(camadas, expand=True)
-    area = ft.Container(pilha, expand=True, padding=ft.Padding.only(left=20, right=24, top=18, bottom=16))
+    margem = ft.Padding.only(left=12, right=12, top=8, bottom=8) if celular else ft.Padding.only(left=20, right=24, top=18, bottom=16)
+    area = ft.Container(pilha, expand=True, padding=margem)
     versoes: dict[int, tuple] = {}
     atual = {"indice": None}
 
@@ -245,14 +278,19 @@ async def main(page: ft.Page):
     botao_tema.on_click = alternar_tema
     icone_tema()
 
-    celular = page.platform in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS)
     if celular:
         page.navigation_bar = ft.NavigationBar(
-            destinations=[ft.NavigationBarDestination(icon=i, selected_icon=s, label=n) for n, i, s in DESTINOS],
+            destinations=[
+                ft.NavigationBarDestination(icon=DESTINOS[i][1], selected_icon=DESTINOS[i][2], label=CURTOS.get(DESTINOS[i][0], DESTINOS[i][0]))
+                if i < len(DESTINOS)
+                else ft.NavigationBarDestination(icon=ft.Icons.MENU_ROUNDED, selected_icon=ft.Icons.MENU_OPEN_ROUNDED, label="Mais")
+                for i in BARRA
+            ],
             selected_index=0,
-            on_change=lambda e: mostrar(e.control.selected_index),
+            label_behavior=ft.NavigationBarLabelBehavior.ALWAYS_SHOW,
+            on_change=lambda e: mostrar(BARRA[e.control.selected_index]),
         )
-        layout = ft.SafeArea(area, expand=True)
+        layout = area
     else:
         trilho = ft.NavigationRail(
             destinations=[
@@ -262,7 +300,14 @@ async def main(page: ft.Page):
             selected_index=0,
             bgcolor=ft.Colors.SURFACE,
             indicator_color=ft.Colors.ON_SURFACE,
-            trailing=ft.Container(botao_tema, padding=ft.Padding.only(top=24)),
+            trailing=ft.Container(
+                ft.Column(
+                    [ft.IconButton(ft.Icons.SYNC_ALT_ROUNDED, tooltip="Exportar e importar dados", on_click=lambda _: abrir_dados()), botao_tema],
+                    spacing=4,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+                padding=ft.Padding.only(top=24),
+            ),
             leading=ft.Container(
                 ft.Image(src="mascote.svg", width=56, height=56),
                 padding=ft.Padding.only(top=12, bottom=16),
@@ -275,10 +320,15 @@ async def main(page: ft.Page):
         layout = ft.Row([trilho, area], expand=True, spacing=0)
     preparar(0)
     await asyncio.sleep(max(0.0, 0.55 * FATOR - (time.monotonic() - inicio_carga)))
-    raiz.content = layout
+    raiz.controls.insert(0, ft.Container(layout, left=0, right=0, top=0, bottom=0))
+    carregando.opacity = 0
+    carregando.ignore_interactions = True
     page.update()
     await asyncio.sleep(0.03)
     exibir(0)
+    page.update()
+    await asyncio.sleep(0.5 * FATOR)
+    raiz.controls.remove(carregando)
     page.update()
 
 def executar():

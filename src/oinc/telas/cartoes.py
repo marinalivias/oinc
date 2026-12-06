@@ -16,6 +16,8 @@ from oinc.telas.componentes import (
     COR_DESPESA,
     COR_RECEITA,
     CampoData,
+    Navegador,
+    linha_filtros,
     avisar,
     bolinha,
     cartao,
@@ -54,7 +56,8 @@ class TelaCartoes(ft.Column):
         self.cartao_id: str | None = None
         self.ano = self.mes = None
         self.escolha = ft.Row(spacing=8, wrap=True)
-        self.rotulo = ft.Text(size=16, font_family=FONTE_SEMI)
+        self.navegador = Navegador(self.mover, largura=260, anterior="Fatura anterior", proximo="Próxima fatura")
+        self.rotulo = self.navegador.rotulo
         self.corpo = ft.Column(spacing=14)
         self.controls = [
             ft.Row(
@@ -62,14 +65,7 @@ class TelaCartoes(ft.Column):
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
             self.escolha,
-            ft.Row(
-                [
-                    ft.IconButton(ft.Icons.CHEVRON_LEFT, tooltip="Fatura anterior", on_click=lambda _: self.mover(-1)),
-                    ft.Container(self.rotulo, width=260, alignment=ft.Alignment.CENTER),
-                    ft.IconButton(ft.Icons.CHEVRON_RIGHT, tooltip="Próxima fatura", on_click=lambda _: self.mover(1)),
-                ],
-                spacing=0,
-            ),
+            linha_filtros(self.navegador),
             self.corpo,
         ]
 

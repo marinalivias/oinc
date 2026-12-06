@@ -25,7 +25,8 @@ from oinc.servicos.saldo import (
     saldos_por_conta,
 )
 from oinc.telas.componentes import (
-    SeletorMes,
+    SeletorPeriodo,
+    linha_filtros,
     avisar,
     bolinha,
     cartao,
@@ -81,22 +82,7 @@ class TelaInicio(ft.Column):
         super().__init__(expand=True, scroll=ft.ScrollMode.AUTO, spacing=14)
         self._page = page
         self.con = con
-        self.seletor = SeletorMes(lambda *_: self.atualizar())
-        self.modo = ft.SegmentedButton(
-            segments=[ft.Segment("mes", label=ft.Text("Mês")), ft.Segment("ano", label=ft.Text("Ano"))],
-            selected=["mes"],
-            on_change=lambda _: self.atualizar(),
-        )
-        self.ano = date.today().year
-        self.rotulo_ano = ft.Text(str(self.ano), size=16, font_family=FONTE_SEMI)
-        self.seletor_ano = ft.Row(
-            [
-                ft.IconButton(ft.Icons.CHEVRON_LEFT, tooltip="Ano anterior", on_click=lambda _: self.mudar_ano(-1)),
-                ft.Container(self.rotulo_ano, width=70, alignment=ft.Alignment.CENTER),
-                ft.IconButton(ft.Icons.CHEVRON_RIGHT, tooltip="Próximo ano", on_click=lambda _: self.mudar_ano(1)),
-            ],
-            spacing=0,
-        )
+        self.seletor = SeletorPeriodo(lambda *_: self.atualizar(), modos=("mes", "ano"))
         self.titulo_contas = subtitulo("Contas do mês")
         self.titulo_ultimas = subtitulo("Últimos lançamentos")
         self.saudacao = ft.Text(size=28, font_family=FONTE_BLACK)
@@ -124,7 +110,7 @@ class TelaInicio(ft.Column):
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
             BarraRapida(page, con, self.atualizar),
-            ft.Row([self.modo, self.seletor, self.seletor_ano], spacing=16, wrap=True),
+            linha_filtros(self.seletor),
             self.linha_saldo,
             self.linha_valores,
             self.linha_graficos,
@@ -138,12 +124,8 @@ class TelaInicio(ft.Column):
             return
         FormularioMovimentacao(self._page, self.con, self.atualizar).abrir()
 
-    def mudar_ano(self, passo: int) -> None:
-        self.ano += passo
-        self.atualizar()
-
     def por_ano(self) -> bool:
-        return self.modo.selected[0] == "ano"
+        return self.seletor.por_ano()
 
     def atualizar(self, *_) -> None:
         self.recarregar()
@@ -152,11 +134,7 @@ class TelaInicio(ft.Column):
     def recarregar(self) -> None:
         self.saudacao.value = saudacao()
         self.data.value = hoje_por_extenso()
-        ano_modo = self.por_ano()
-        self.seletor.visible = not ano_modo
-        self.seletor_ano.visible = ano_modo
-        self.rotulo_ano.value = str(self.ano)
-        if ano_modo:
+        if self.por_ano():
             self.recarregar_ano()
         else:
             self.recarregar_mes()
@@ -227,7 +205,7 @@ class TelaInicio(ft.Column):
         ]
 
     def recarregar_ano(self) -> None:
-        ano = self.ano
+        ano = self.seletor.ano
         hoje = date.today()
         inicio, fim = f"{ano}-01-01", f"{ano + 1}-01-01"
         resumo = resumo_periodo(self.con, inicio, fim)
@@ -320,7 +298,6 @@ class TelaInicio(ft.Column):
         return ft.Column(linhas or [vazio(f"Nenhum lançamento em {ano}")], spacing=2)
 
     def abrir_mes(self, ano: int, mes: int) -> None:
-        self.modo.selected = ["mes"]
         self.seletor.definir(ano, mes)
         self.atualizar()
 

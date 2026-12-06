@@ -11,12 +11,15 @@ from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.saldo import totais_categorias
 from oinc.telas.componentes import (
+    estilo_segmentos,
+    segmento,
     estilo_tooltip,
     tooltip_barras,
     tooltip_linhas,
     CORES,
     ICONES,
-    SeletorMes,
+    SeletorPeriodo,
+    linha_filtros,
     avisar,
     bolinha,
     cartao,
@@ -43,13 +46,15 @@ class TelaCategorias(ft.Column):
         self.detalhe: Categoria | None = None
         self.tipo = ft.SegmentedButton(
             segments=[
-                ft.Segment("despesa", label=ft.Text("Gastos")),
-                ft.Segment("receita", label=ft.Text("Entradas")),
+                segmento("despesa", "Gastos"),
+                segmento("receita", "Entradas"),
             ],
             selected=["despesa"],
+            show_selected_icon=False,
+            style=estilo_segmentos(),
             on_change=lambda _: self.atualizar(),
         )
-        self.seletor = SeletorMes(lambda *_: self.atualizar())
+        self.seletor = SeletorPeriodo(lambda *_: self.atualizar())
         self.resumo = ft.Text(color=ft.Colors.ON_SURFACE_VARIANT)
         self.grade = ft.ResponsiveRow(spacing=12, run_spacing=12)
         self.visao_lista = [
@@ -60,7 +65,7 @@ class TelaCategorias(ft.Column):
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
-            ft.Row([self.tipo, self.seletor], wrap=True, spacing=16),
+            linha_filtros(self.tipo, self.seletor),
             self.resumo,
             self.grade,
         ]
