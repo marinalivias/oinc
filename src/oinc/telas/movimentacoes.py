@@ -19,7 +19,9 @@ from oinc.telas.componentes import (
     CampoData,
     SeletorPeriodo,
     estilo_filtro,
+    linha_clicavel,
     linha_filtros,
+    pilula,
     avisar,
     bolinha,
     cartao,
@@ -390,6 +392,21 @@ class TelaMovimentacoes(ft.Column):
         self.lista = ft.Column(spacing=12)
         self.painel = ft.Column(spacing=12)
         self.totais = ft.Text(color=ft.Colors.ON_SURFACE_VARIANT)
+        self.foco: dict | None = None
+        self.rotulo_foco = ft.Text(size=13, font_family=FONTE_SEMI)
+        self.chip_foco = pilula(
+            ft.Row(
+                [
+                    ft.Container(ft.Icon(ft.Icons.FILTER_ALT_ROUNDED, size=18, color=ft.Colors.PRIMARY), padding=ft.Padding.only(left=12)),
+                    self.rotulo_foco,
+                    ft.IconButton(ft.Icons.CLOSE_ROUNDED, icon_size=18, tooltip="Tirar filtro", on_click=lambda _: self.desfocar()),
+                ],
+                spacing=6,
+                tight=True,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            visible=False,
+        )
         self.controls = [
             ft.Row(
                 [
@@ -405,7 +422,7 @@ class TelaMovimentacoes(ft.Column):
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
             BarraRapida(page, con, self.atualizar),
-            linha_filtros(self.seletor, self.filtro_conta, self.busca, self.totais),
+            linha_filtros(self.seletor, self.filtro_conta, self.chip_foco, self.busca, self.totais),
             ft.ResponsiveRow(
                 [
                     ft.Container(self.lista, col={"lg": 8}),
@@ -420,6 +437,22 @@ class TelaMovimentacoes(ft.Column):
     def atualizar(self, *_):
         self.recarregar()
         self._page.update()
+
+    def focar(self, ano: int | None = None, mes: int | None = None, conta_id: str | None = None, tipo: str | None = None, categoria_id: str | None = None, rotulo: str = "") -> None:
+        self.busca.value = ""
+        if ano and mes:
+            self.seletor.definir(ano, mes)
+        if conta_id:
+            self.filtro_conta.value = conta_id
+        self.foco = {"tipo": tipo, "categoria_id": categoria_id, "rotulo": rotulo} if tipo or categoria_id else None
+
+    def filtrar(self, **filtro) -> None:
+        self.focar(**filtro)
+        self.atualizar()
+
+    def desfocar(self) -> None:
+        self.foco = None
+        self.atualizar()
 
     def mudar_conta(self, _):
         preferencias.salvar("lanc_conta", None if self.filtro_conta.value == TODAS else self.filtro_conta.value)
@@ -565,7 +598,7 @@ class TelaMovimentacoes(ft.Column):
         gastos = [m for m in movs if m["tipo"] == "despesa"]
         despesas = sum(m["valor"] for m in gastos)
 
-        def numero(rotulo, valor, fundo, cor):
+        def numero(rotulo, valor, fundo, cor, ao_clicar=None, dica=None):
             return caixa_viva(
                 ft.Column([ft.Text(rotulo, size=12, color=cor, font_family=FONTE_SEMI), ft.Text(valor, size=17, font_family=FONTE_BLACK)], spacing=2),
                 bgcolor=fundo,
@@ -574,17 +607,26 @@ class TelaMovimentacoes(ft.Column):
                 height=74,
                 alignment=ft.Alignment.CENTER_LEFT,
                 expand=True,
+                on_click=(lambda _: ao_clicar()) if ao_clicar and not termo else None,
+                tooltip=dica if not termo else None,
             )
 
         if termo:
             terceiro = numero("Lançamentos", str(len(movs)), ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER)
         else:
-            terceiro = numero("Sobrou", formatar(receitas - despesas, sinal=True), ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER)
+            terceiro = numero(
+                "Sobrou",
+                formatar(receitas - despesas, sinal=True),
+                ft.Colors.PRIMARY_CONTAINER,
+                ft.Colors.ON_PRIMARY_CONTAINER,
+                self.desfocar if self.foco else None,
+                "Mostrar tudo" if self.foco else None,
+            )
         blocos = [
             ft.Row(
                 [
-                    numero("Entrou", formatar(receitas), ft.Colors.SECONDARY_CONTAINER, ft.Colors.ON_SECONDARY_CONTAINER),
-                    numero("Saiu", formatar(despesas), ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER),
+                    numero("Entrou", formatar(receitas), ft.Colors.SECONDARY_CONTAINER, ft.Colors.ON_SECONDARY_CONTAINER, lambda: self.filtrar(tipo="receita", rotulo="Só entradas"), "Ver só o que entrou"),
+                    numero("Saiu", formatar(despesas), ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER, lambda: self.filtrar(tipo="despesa", rotulo="Só gastos"), "Ver só o que saiu"),
                 ],
                 spacing=10,
             ),
@@ -616,7 +658,7 @@ class TelaMovimentacoes(ft.Column):
             categorias = {}
             for m in gastos:
                 chave = m["categoria_pai_nome"] or m["categoria_nome"]
-                atual_cat = categorias.get(chave, [0, m["categoria_icone"], m["categoria_cor"]])
+                atual_cat = categorias.get(chave, [0, m["categoria_icone"], m["categoria_cor"], m["categoria_pai_id"] or m["categoria_id"]])
                 atual_cat[0] += m["valor"]
                 categorias[chave] = atual_cat
             topo = max(v[0] for v in categorias.values())
@@ -624,25 +666,31 @@ class TelaMovimentacoes(ft.Column):
                 self.bloco(
                     "Por categoria",
                     [
-                        ft.Row(
-                            [
-                                bolinha(icone_, cor, 28),
-                                ft.Column(
-                                    [
-                                        ft.Row([ft.Text(nome, size=13, expand=True), ft.Text(formatar(valor), size=13, font_family=FONTE_SEMI)]),
-                                        ft.ProgressBar(value=valor / topo, color=cor, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, bar_height=5, border_radius=4),
-                                    ],
-                                    spacing=2,
-                                    expand=True,
-                                ),
-                            ],
-                            spacing=8,
-                        )
-                        for nome, (valor, icone_, cor) in sorted(categorias.items(), key=lambda x: -x[1][0])[:6]
+                        self.linha_categoria(nome, valor, icone_, cor, topo, categoria_id, termo)
+                        for nome, (valor, icone_, cor, categoria_id) in sorted(categorias.items(), key=lambda x: -x[1][0])[:6]
                     ],
                 )
             )
         self.painel.controls = blocos
+
+    def linha_categoria(self, nome, valor, icone_, cor, topo, categoria_id, termo) -> ft.Control:
+        linha = ft.Row(
+            [
+                bolinha(icone_, cor, 28),
+                ft.Column(
+                    [
+                        ft.Row([ft.Text(nome, size=13, expand=True), ft.Text(formatar(valor), size=13, font_family=FONTE_SEMI)]),
+                        ft.ProgressBar(value=valor / topo, color=cor, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, bar_height=5, border_radius=4),
+                    ],
+                    spacing=2,
+                    expand=True,
+                ),
+            ],
+            spacing=8,
+        )
+        if termo or not categoria_id:
+            return linha
+        return linha_clicavel(linha, lambda: self.filtrar(categoria_id=categoria_id, rotulo=nome), f"Ver só {nome}")
 
     def recarregar(self) -> None:
         contas = RepositorioContas(self.con).listar()
@@ -660,8 +708,16 @@ class TelaMovimentacoes(ft.Column):
             movs = self.repo.buscar(termo)
             if conta_id:
                 movs = [m for m in movs if conta_id in (m["conta_id"], m["conta_destino_id"])]
+        elif self.foco and self.foco["categoria_id"]:
+            movs = self.repo.listar_categoria(self.foco["categoria_id"], self.seletor.ano, self.seletor.mes)
+            if conta_id:
+                movs = [m for m in movs if conta_id in (m["conta_id"], m["conta_destino_id"])]
         else:
             movs = self.repo.listar_mes(self.seletor.ano, self.seletor.mes, conta_id)
+        if not termo and self.foco and self.foco["tipo"]:
+            movs = [m for m in movs if m["tipo"] == self.foco["tipo"]]
+        self.chip_foco.visible = bool(self.foco) and not termo
+        self.rotulo_foco.value = self.foco["rotulo"] if self.foco else ""
         prefixo = f'Busca por "{termo}" em todos os meses: ' if termo else ""
         self.totais.value = f"{prefixo}{len(movs)} lançamento{'s' if len(movs) != 1 else ''}"
         self.seletor.disabled = bool(termo)

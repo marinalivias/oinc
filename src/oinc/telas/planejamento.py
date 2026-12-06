@@ -28,6 +28,7 @@ from oinc.servicos.previsao import ENTRADAS, TIPOS_AJUSTE, Ajuste, base_mensal, 
 from oinc.telas.componentes import (
     ComoFunciona,
     Oculto,
+    linha_clicavel,
     avisar,
     bolinha,
     cartao,
@@ -138,10 +139,11 @@ def numero(rotulo: str, valor: int, cor=None, col=None) -> ft.Container:
 
 
 class TelaPlanejamento(ft.Column):
-    def __init__(self, page: ft.Page, con: sqlite3.Connection):
+    def __init__(self, page: ft.Page, con: sqlite3.Connection, abrir_extrato=None):
         super().__init__(expand=True, spacing=16, scroll=ft.ScrollMode.AUTO)
         self._page = page
         self.con = con
+        self.abrir_extrato = abrir_extrato
         self.fixas_repo = RepositorioContasFixas(con)
         salvas = preferencias.ler()
         self.aba = salvas.get("plan_aba") if salvas.get("plan_aba") in dict(ABAS) else "previsao"
@@ -247,6 +249,16 @@ class TelaPlanejamento(ft.Column):
     def trocar_aba(self, _):
         self.aba = self.abas.selected[0]
         self.lembrar("plan_aba", self.aba)
+
+    def abrir_aba(self, aba: str) -> None:
+        self.aba = aba
+        self.abas.selected = [aba]
+        preferencias.salvar("plan_aba", aba)
+
+    def ver_categoria(self, item) -> None:
+        if self.abrir_extrato:
+            hoje = date.today()
+            self.abrir_extrato(ano=hoje.year, mes=hoje.month, categoria_id=item.categoria_id, rotulo=item.nome)
 
     def atualizar(self, *_):
         self.recarregar()
@@ -732,7 +744,7 @@ class TelaPlanejamento(ft.Column):
             parte = i.parte
             cor = COR_RECEITA if parte < 0.8 else (ft.Colors.TERTIARY if parte <= 1 else COR_DESPESA)
             aviso = "passou do limite" if parte > 1 else ("quase no limite" if parte >= 0.8 else f"sobram {formatar(i.limite - i.gasto)}")
-            return ft.Container(
+            return linha_clicavel(
                 ft.Column(
                     [
                         ft.Row(
@@ -749,11 +761,12 @@ class TelaPlanejamento(ft.Column):
                     ],
                     spacing=6,
                 ),
-                padding=ft.Padding.symmetric(vertical=8),
+                lambda i=i: self.ver_categoria(i),
+                f"Ver gastos em {i.nome}",
             )
 
         def sugestao(i) -> ft.Control:
-            return ft.Row(
+            return linha_clicavel(ft.Row(
                 [
                     bolinha(i.icone, i.cor, 30),
                     ft.Text(i.nome, expand=True),
@@ -761,7 +774,7 @@ class TelaPlanejamento(ft.Column):
                     ft.TextButton("Definir limite", on_click=lambda _, i=i: self.formulario_limite(i)),
                 ],
                 spacing=10,
-            )
+            ), lambda i=i: self.ver_categoria(i), f"Ver gastos em {i.nome}")
 
         total_limite = sum(i.limite for i in com_limite)
         total_gasto = sum(i.gasto for i in com_limite)
@@ -775,7 +788,7 @@ class TelaPlanejamento(ft.Column):
                             else [subtitulo(f"Limites de {MESES[hoje.month - 1].lower()}")],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                         ),
-                        ft.Column([barra(i) for i in com_limite], spacing=0)
+                        ft.Column([barra(i) for i in com_limite], spacing=6)
                         if com_limite
                         else ft.Text("Defina quanto quer gastar por mês em cada categoria e acompanhe aqui.", color=ft.Colors.ON_SURFACE_VARIANT),
                     ],

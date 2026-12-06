@@ -12,6 +12,7 @@ from oinc.db.conexao import conectar
 from oinc.telas.cartoes import TelaCartoes
 from oinc.telas.categorias import TelaCategorias
 from oinc.telas.cofrinhos import TelaCofrinhos
+from oinc.telas.componentes import botao_inicio
 from oinc.telas.contas import TelaContas
 from oinc.telas.graficos import TelaGraficos
 from oinc.telas.inicio import TelaInicio
@@ -188,17 +189,25 @@ async def main(page: ft.Page):
         ir_para("Início", forcar=True)
 
     def abrir_lancamentos(conta_id: str) -> None:
-        lancamentos.filtro_conta.value = conta_id
-        lancamentos.busca.value = ""
+        lancamentos.focar(conta_id=conta_id)
         ir_para("Lançamentos", forcar=True)
 
-    inicio = TelaInicio(page, con, ir_para)
+    def abrir_extrato(**filtros) -> None:
+        lancamentos.focar(**filtros)
+        ir_para("Lançamentos", forcar=True)
+
+    def abrir_planejamento(aba: str) -> None:
+        planejamento.abrir_aba(aba)
+        ir_para("Planejamento", forcar=True)
+
+    inicio = TelaInicio(page, con, ir_para, abrir_extrato, abrir_planejamento)
     lancamentos = TelaMovimentacoes(page, con)
+    planejamento = TelaPlanejamento(page, con, abrir_extrato)
     telas = [
         inicio,
         lancamentos,
         TelaCartoes(page, con),
-        TelaPlanejamento(page, con),
+        planejamento,
         TelaGraficos(page, con, abrir_mes),
         TelaCofrinhos(page, con),
         TelaContas(page, con, abrir_lancamentos, ir_para),
@@ -218,11 +227,12 @@ async def main(page: ft.Page):
     trilho = None
     ESCONDIDA = ft.Offset(0, 0.025)
 
-    def camada(tela) -> ft.Container:
+    def camada(indice: int, tela) -> ft.Container:
         tela.scroll = None
         tela.expand = False
+        conteudo = tela if indice == 0 else ft.Column([botao_inicio(lambda: ir_para("Início")), tela], spacing=0)
         return ft.Container(
-            ft.Column([ft.Container(tela, padding=ft.Padding.symmetric(horizontal=12, vertical=10))], scroll=ft.ScrollMode.AUTO, expand=True),
+            ft.Column([ft.Container(conteudo, padding=ft.Padding.symmetric(horizontal=12, vertical=10))], scroll=ft.ScrollMode.AUTO, expand=True),
             left=0,
             right=0,
             top=0,
@@ -234,7 +244,7 @@ async def main(page: ft.Page):
             animate_opacity=ft.Animation(DURACAO, ft.AnimationCurve.EASE_OUT),
         )
 
-    camadas = [camada(t) for t in telas]
+    camadas = [camada(i, t) for i, t in enumerate(telas)]
     pilha = ft.Stack(camadas, expand=True)
     margem = ft.Padding.all(0) if celular else ft.Padding.only(left=8, right=12, top=8, bottom=6)
     area = ft.Container(pilha, expand=True, padding=margem)

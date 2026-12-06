@@ -106,7 +106,7 @@ class RepositorioMovimentacoes(Repositorio[Movimentacao]):
         sql = f"""
             SELECT m.*, c.nome AS conta_nome, d.nome AS conta_destino_nome,
                    cat.nome AS categoria_nome, cat.cor AS categoria_cor, cat.icone AS categoria_icone,
-                   pai.nome AS categoria_pai_nome
+                   pai.nome AS categoria_pai_nome, cat.pai_id AS categoria_pai_id
             FROM movimentacao m
             JOIN conta c ON c.id = m.conta_id
             LEFT JOIN conta d ON d.id = m.conta_destino_id
@@ -130,7 +130,7 @@ class RepositorioMovimentacoes(Repositorio[Movimentacao]):
         inicio, fim = intervalo_mes(ano, mes)
         sql = """
             SELECT m.*, c.nome AS conta_nome, d.nome AS conta_destino_nome,
-                   cat.nome AS categoria_nome, cat.cor AS categoria_cor, cat.icone AS categoria_icone, pai.nome AS categoria_pai_nome
+                   cat.nome AS categoria_nome, cat.cor AS categoria_cor, cat.icone AS categoria_icone, pai.nome AS categoria_pai_nome, cat.pai_id AS categoria_pai_id
             FROM movimentacao m
             JOIN conta c ON c.id = m.conta_id
             LEFT JOIN conta d ON d.id = m.conta_destino_id

@@ -27,6 +27,7 @@ from oinc.servicos.saldo import (
 from oinc.telas.componentes import (
     caixa_viva,
     SeletorPeriodo,
+    linha_clicavel,
     linha_filtros,
     rosca,
     rosca_com_legenda,
@@ -80,7 +81,7 @@ def reais(centavos: int) -> float:
 
 
 class TelaInicio(ft.Column):
-    def __init__(self, page: ft.Page, con: sqlite3.Connection, ir_para=None):
+    def __init__(self, page: ft.Page, con: sqlite3.Connection, ir_para=None, abrir_extrato=None, abrir_planejamento=None):
         super().__init__(expand=True, scroll=ft.ScrollMode.AUTO, spacing=14)
         self._page = page
         self.con = con
@@ -93,6 +94,8 @@ class TelaInicio(ft.Column):
         self.linha_valores = ft.ResponsiveRow(spacing=12, run_spacing=12)
         self.linha_graficos = ft.ResponsiveRow(spacing=12, run_spacing=12)
         self.ir_para = ir_para
+        self.abrir_extrato = abrir_extrato
+        self.abrir_planejamento = abrir_planejamento
         self.linha_dicas = ft.ResponsiveRow(spacing=12, run_spacing=12)
         self.fixas = ft.Column(spacing=0)
         self.fixas_resumo = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
@@ -125,6 +128,24 @@ class TelaInicio(ft.Column):
 
     def por_ano(self) -> bool:
         return self.seletor.por_ano()
+
+    def ir(self, nome: str) -> None:
+        if self.ir_para:
+            self.ir_para(nome)
+
+    def planejar(self, aba: str) -> None:
+        if self.abrir_planejamento:
+            self.abrir_planejamento(aba)
+
+    def extrato(self, **filtros) -> None:
+        if not self.abrir_extrato:
+            return
+        if self.por_ano():
+            hoje = date.today()
+            ano, mes = (hoje.year, hoje.month) if self.seletor.ano == hoje.year else (self.seletor.ano, 12)
+        else:
+            ano, mes = self.seletor.ano, self.seletor.mes
+        self.abrir_extrato(ano=ano, mes=mes, **filtros)
 
     def atualizar(self, *_) -> None:
         modo = "ano" if self.por_ano() else "mes"
@@ -182,7 +203,7 @@ class TelaInicio(ft.Column):
                                 ft.TextButton(
                                     "Gerenciar",
                                     icon=ft.Icons.TUNE_ROUNDED,
-                                    on_click=lambda _: self.ir_para and self.ir_para("Planejamento"),
+                                    on_click=lambda _: self.planejar("fixas"),
                                 ),
                             ],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -326,17 +347,26 @@ class TelaInicio(ft.Column):
             border_radius=RAIO,
             padding=ft.Padding.only(left=18, right=18, top=16, bottom=12),
             height=ALTURA_TOPO,
+            on_click=lambda _: self.ir("Contas"),
+            tooltip="Ver suas contas",
             col={"md": 8},
         )
 
     def detalhe_contas(self) -> ft.Control:
         saldos = saldos_por_conta(self.con, ate=amanha())
         itens = [
-            (ft.Icons.ACCOUNT_BALANCE_ROUNDED, c.nome, saldos.get(c.id, 0))
+            (ft.Icons.ACCOUNT_BALANCE_ROUNDED, c.nome, saldos.get(c.id, 0), c.id)
             for c in RepositorioContas(self.con).listar()
             if c.tipo != "cartao" and (saldos.get(c.id, 0) or c.tipo not in ("investimento", "poupanca"))
         ]
-        itens += [(ft.Icons.SAVINGS_ROUNDED, nome, valor) for nome, valor in cofrinhos_no_saldo(self.con, amanha()).values() if valor]
+        itens += [(ft.Icons.SAVINGS_ROUNDED, nome, valor, None) for nome, valor in cofrinhos_no_saldo(self.con, amanha()).values() if valor]
+
+        def abrir(conta_id):
+            if conta_id:
+                self.extrato(conta_id=conta_id)
+            else:
+                self.ir("Cofrinhos")
+
         return ft.Row(
             [
                 ft.Container(
@@ -352,9 +382,11 @@ class TelaInicio(ft.Column):
                     bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                     border_radius=20,
                     padding=ft.Padding.symmetric(horizontal=10, vertical=4),
-                    tooltip="Caixinha que conta no saldo" if icone_ == ft.Icons.SAVINGS_ROUNDED else "Conta",
+                    tooltip="Ver cofrinhos" if conta_id is None else "Ver lançamentos desta conta",
+                    on_click=lambda _, conta_id=conta_id: abrir(conta_id),
+                    ink=True,
                 )
-                for icone_, nome, valor in itens
+                for icone_, nome, valor, conta_id in itens
             ],
             wrap=True,
             spacing=6,
@@ -408,7 +440,7 @@ class TelaInicio(ft.Column):
         )
 
     def cartoes_valores(self, resumo, terceiro) -> list[ft.Container]:
-        def bloco(rotulo, valor, icone_, fundo, texto, borda=None):
+        def bloco(rotulo, valor, icone_, fundo, texto, borda=None, ao_clicar=None, dica=None):
             return caixa_viva(
                 ft.Column(
                     [
@@ -424,13 +456,24 @@ class TelaInicio(ft.Column):
                 height=ALTURA_VALOR,
                 alignment=ft.Alignment.CENTER_LEFT,
                 col={"xs": 12, "sm": 4},
+                on_click=(lambda _: ao_clicar()) if ao_clicar else None,
+                tooltip=dica,
             )
 
         rotulo, valor, icone_ = terceiro
+        if self.por_ano():
+            entrou = saiu = (lambda: self.ir("Gráficos")), "Ver o ano nos gráficos"
+        else:
+            entrou = (lambda: self.extrato(tipo="receita", rotulo="Só entradas")), "Ver o que entrou"
+            saiu = (lambda: self.extrato(tipo="despesa", rotulo="Só gastos")), "Ver o que saiu"
+        if icone_ == ft.Icons.PENDING_ACTIONS_ROUNDED:
+            terceiro_clique = (lambda: self.planejar("fixas")), "Ver contas fixas"
+        else:
+            terceiro_clique = (lambda: self.ir("Cofrinhos")), "Ver cofrinhos"
         return [
-            bloco("Entrou", formatar(resumo.receitas), ft.Icons.SOUTH_WEST_ROUNDED, ft.Colors.SECONDARY_CONTAINER, ft.Colors.ON_SECONDARY_CONTAINER),
-            bloco("Saiu", formatar(resumo.despesas), ft.Icons.NORTH_EAST_ROUNDED, ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER),
-            bloco(rotulo, valor, icone_, ft.Colors.SURFACE_CONTAINER_LOW, ft.Colors.PRIMARY, ft.Border.all(1.5, ft.Colors.PRIMARY)),
+            bloco("Entrou", formatar(resumo.receitas), ft.Icons.SOUTH_WEST_ROUNDED, ft.Colors.SECONDARY_CONTAINER, ft.Colors.ON_SECONDARY_CONTAINER, None, *entrou),
+            bloco("Saiu", formatar(resumo.despesas), ft.Icons.NORTH_EAST_ROUNDED, ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER, None, *saiu),
+            bloco(rotulo, valor, icone_, ft.Colors.SURFACE_CONTAINER_LOW, ft.Colors.PRIMARY, ft.Border.all(1.5, ft.Colors.PRIMARY), *terceiro_clique),
         ]
 
     def cartao_categorias(self, inicio, fim, anterior, nome_anterior, total, texto_vazio) -> ft.Container:
@@ -466,8 +509,14 @@ class TelaInicio(ft.Column):
                     tooltip=f"{nome_anterior}: {formatar(anterior_valor)}",
                 )
 
+            def abrir_categoria(g):
+                if self.por_ano():
+                    self.ir("Gráficos")
+                else:
+                    self.extrato(categoria_id=g.id, rotulo=g.nome)
+
             linhas = [
-                ft.Row(
+                linha_clicavel(ft.Row(
                     [
                         bolinha(g.icone, g.cor, 30),
                         ft.Column(
@@ -486,7 +535,7 @@ class TelaInicio(ft.Column):
                         variacao(g),
                     ],
                     spacing=8,
-                )
+                ), lambda g=g: abrir_categoria(g), f"Ver gastos em {g.nome}")
                 for g in principais
             ]
             if resto:

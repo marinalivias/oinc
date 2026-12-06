@@ -233,6 +233,8 @@ def vivo(container: ft.Container, borda: bool = True) -> ft.Container:
             container.border = BORDA
         container.update()
 
+    clique = container.on_click
+    container.on_click = None
     container.content = ft.GestureDetector(
         content=ft.Stack(
             [luz, interno],
@@ -240,6 +242,8 @@ def vivo(container: ft.Container, borda: bool = True) -> ft.Container:
             clip_behavior=ft.ClipBehavior.HARD_EDGE,
         ),
         hover_interval=30,
+        mouse_cursor=ft.MouseCursor.CLICK if clique else None,
+        on_tap=clique,
         on_enter=entrar,
         on_hover=mover,
         on_exit=sair,
@@ -546,6 +550,37 @@ class Oculto(ft.Column):
         self.caixa.visible = not self.caixa.visible
         self.botao.icon = ft.Icons.EXPAND_LESS_ROUNDED if self.caixa.visible else self.icone
         self.update()
+
+
+def linha_clicavel(conteudo: ft.Control, ao_clicar: Callable[[], None], dica: str | None = None) -> ft.Container:
+    caixa = ft.Container(
+        conteudo,
+        padding=ft.Padding.symmetric(horizontal=4, vertical=3),
+        border_radius=12,
+        tooltip=dica,
+        on_click=lambda _: ao_clicar(),
+        animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
+    )
+
+    def realcar(e) -> None:
+        caixa.bgcolor = ft.Colors.with_opacity(0.07, ft.Colors.ON_SURFACE) if e.data in (True, "true") else None
+        caixa.update()
+
+    caixa.on_hover = realcar
+    return caixa
+
+
+def botao_inicio(ao_clicar: Callable[[], None]) -> ft.Container:
+    return ft.Container(
+        ft.TextButton(
+            "Início",
+            icon=ft.Icons.ARROW_BACK_ROUNDED,
+            tooltip="Voltar para o Início",
+            on_click=lambda _: ao_clicar(),
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=12, vertical=6), visual_density=ft.VisualDensity.COMPACT),
+        ),
+        alignment=ft.Alignment.CENTER_LEFT,
+    )
 
 
 def caixa_viva(*args, **kwargs) -> ft.Container:
