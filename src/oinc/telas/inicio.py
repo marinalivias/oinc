@@ -8,7 +8,6 @@ import flet_charts as fc
 from oinc.erros import ErroValidacao
 from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
-from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.cartao import desmarcar_paga, divida, marcar_paga
 from oinc.servicos.cartao import fatura as fatura_cartao
 from oinc.servicos.painel import dicas, dicas_ano, humor, humor_ano
@@ -18,7 +17,6 @@ from oinc.servicos.saldo import (
     evolucao_ano,
     evolucao_saldo,
     gastos_por_categoria_periodo,
-    gastos_por_dia,
     gastos_por_mes,
     resumo_mes,
     resumo_periodo,
@@ -30,7 +28,6 @@ from oinc.telas.componentes import (
     avisar,
     bolinha,
     cartao,
-    data_amigavel,
     estilo_tooltip,
     texto_destacado,
     tooltip_barras,
@@ -40,7 +37,7 @@ from oinc.telas.componentes import (
 from oinc.util import intervalo_mes, somar_meses
 from oinc.telas.movimentacoes import BarraRapida, FormularioMovimentacao
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
-from oinc.util import MESES, formatar, formatar_data, para_centavos
+from oinc.util import MESES, formatar, para_centavos
 
 ALTURA_TOPO = 330
 ALTURA_VALOR = 92
@@ -84,7 +81,6 @@ class TelaInicio(ft.Column):
         self.con = con
         self.seletor = SeletorPeriodo(lambda *_: self.atualizar(), modos=("mes", "ano"))
         self.titulo_contas = subtitulo("Contas do mês")
-        self.titulo_ultimas = subtitulo("Últimos lançamentos")
         self.saudacao = ft.Text(size=28, font_family=FONTE_BLACK)
         self.data = ft.Text(color=ft.Colors.ON_SURFACE_VARIANT)
         self.linha_saldo = ft.ResponsiveRow(spacing=12, run_spacing=12)
@@ -94,8 +90,6 @@ class TelaInicio(ft.Column):
         self.linha_dicas = ft.ResponsiveRow(spacing=12, run_spacing=12)
         self.fixas = ft.Column(spacing=0)
         self.fixas_resumo = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
-        self.dicas = ft.Column(spacing=12)
-        self.ultimas = ft.Column(spacing=0)
         self.controls = [
             ft.Row(
                 [
@@ -115,7 +109,6 @@ class TelaInicio(ft.Column):
             self.linha_valores,
             self.linha_graficos,
             self.linha_dicas,
-            cartao(ft.Column([self.titulo_ultimas, self.ultimas], spacing=6)),
         ]
 
     def adicionar(self, _):
@@ -167,14 +160,10 @@ class TelaInicio(ft.Column):
             self.cartao_humor(humor(self.con, ano, mes), resumo),
         ]
         self.linha_valores.controls = self.cartoes_valores(resumo, self.terceiro_mes(ano, mes, resumo))
-        self.linha_graficos.controls = [
-            self.cartao_categorias(inicio, fim, ant, nome_ant, resumo.despesas, f"Nenhum gasto em {MESES[mes - 1].lower()}"),
-            self.cartao_dias(ano, mes, dias_no_mes),
-        ]
-        self.dicas.controls = [self.cartao_dica(d) for d in dicas(self.con, ano, mes)]
         self.preencher_fixas(ano, mes)
         self.titulo_contas.value = "Contas do mês"
-        self.linha_dicas.controls = [
+        self.linha_graficos.controls = [
+            self.cartao_categorias(inicio, fim, ant, nome_ant, resumo.despesas, f"Nenhum gasto em {MESES[mes - 1].lower()}"),
             cartao(
                 ft.Column(
                     [
@@ -193,16 +182,13 @@ class TelaInicio(ft.Column):
                         self.fixas,
                     ],
                     spacing=4,
+                    scroll=ft.ScrollMode.AUTO,
                 ),
+                height=ALTURA_GRAFICOS,
                 col={"md": 6},
             ),
-            ft.Container(self.dicas, col={"md": 6}),
         ]
-        self.titulo_ultimas.value = "Últimos lançamentos"
-        movs = RepositorioMovimentacoes(self.con).listar_mes(ano, mes)[:6]
-        self.ultimas.controls = [self.linha(m) for m in movs] or [
-            vazio("Nada por aqui ainda", "Use o botão Novo lançamento para registrar um gasto ou uma entrada.")
-        ]
+        self.linha_dicas.controls = [ft.Container(self.cartao_dica(d), col={"md": 6}) for d in dicas(self.con, ano, mes)[:2]]
 
     def recarregar_ano(self) -> None:
         ano = self.seletor.ano
@@ -227,23 +213,13 @@ class TelaInicio(ft.Column):
             self.cartao_categorias(inicio, fim, (f"{ano - 1}-01-01", inicio), str(ano - 1), resumo.despesas, f"Nenhum gasto em {ano}"),
             self.cartao_meses(ano),
         ]
-        self.dicas.controls = [self.cartao_dica(d) for d in dicas_ano(self.con, ano)]
-        self.linha_dicas.controls = [
-            cartao(ft.Column([subtitulo(f"Mês a mês em {ano}"), self.resumo_meses(ano)], spacing=6), col={"md": 6}),
-            ft.Container(self.dicas, col={"md": 6}),
-        ]
-        self.titulo_ultimas.value = f"Maiores gastos de {ano}"
-        maiores = RepositorioMovimentacoes(self.con)._listar(
-            "AND m.tipo = 'despesa' AND m.data >= ? AND m.data < ?", [inicio, fim]
-        )
-        maiores = sorted(maiores, key=lambda m: -m["valor"])[:6]
-        self.ultimas.controls = [self.linha(m, mostrar_ano=True) for m in maiores] or [vazio(f"Nenhum gasto em {ano}")]
+        self.linha_dicas.controls = [ft.Container(self.cartao_dica(d), col={"md": 6}) for d in dicas_ano(self.con, ano)[:2]]
 
     def terceiro_mes(self, ano: int, mes: int, resumo) -> tuple[str, str, str]:
         hoje = date.today()
         if (ano, mes) == (hoje.year, hoje.month):
             repo = RepositorioContasFixas(self.con)
-            fixas = sum(repo.valor_estimado(f) for f, pago in repo.situacao_mes(ano, mes) if not pago)
+            fixas = sum(repo.valor_estimado(f, ano, mes) for f, pago in repo.situacao_mes(ano, mes) if not pago)
             cartoes = sum(max(divida(self.con, c), 0) for c in RepositorioContas(self.con).cartoes())
             return ("Falta pagar este mês", formatar(fixas + cartoes), ft.Icons.PENDING_ACTIONS_ROUNDED)
         return self.guardado("no mês", resumo.guardado)
@@ -253,49 +229,6 @@ class TelaInicio(ft.Column):
         if valor < 0:
             return (f"Tirou dos cofrinhos {sufixo}", formatar(-valor), ft.Icons.SAVINGS_OUTLINED)
         return (f"Guardado {sufixo}", formatar(valor), ft.Icons.SAVINGS_ROUNDED)
-
-    def resumo_meses(self, ano: int) -> ft.Control:
-        linhas = []
-        resumos = [(m, resumo_mes(self.con, ano, m)) for m in range(1, 13)]
-        maior = max((abs(r.resultado) for _, r in resumos), default=0) or 1
-        for m, r in resumos:
-            if not (r.receitas or r.despesas):
-                continue
-            positivo = r.resultado >= 0
-            linhas.append(
-                ft.Container(
-                    ft.Row(
-                        [
-                            ft.Text(MESES[m - 1][:3], width=36, font_family=FONTE_SEMI),
-                            ft.Container(
-                                ft.ProgressBar(
-                                    value=abs(r.resultado) / maior,
-                                    color=COR_RECEITA if positivo else COR_DESPESA,
-                                    bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                                    bar_height=8,
-                                    border_radius=4,
-                                ),
-                                expand=True,
-                            ),
-                            ft.Text(
-                                formatar(r.resultado, sinal=True),
-                                width=110,
-                                text_align=ft.TextAlign.RIGHT,
-                                size=13,
-                                font_family=FONTE_BOLD,
-                                color=COR_RECEITA if positivo else COR_DESPESA,
-                            ),
-                        ],
-                        spacing=10,
-                    ),
-                    on_click=lambda _, mes=m: self.abrir_mes(ano, mes),
-                    ink=True,
-                    border_radius=8,
-                    padding=ft.Padding.symmetric(vertical=4, horizontal=4),
-                    tooltip=f"Entrou {formatar(r.receitas)}, saiu {formatar(r.despesas)}. Clique para ver o mês.",
-                )
-            )
-        return ft.Column(linhas or [vazio(f"Nenhum lançamento em {ano}")], spacing=2)
 
     def abrir_mes(self, ano: int, mes: int) -> None:
         self.seletor.definir(ano, mes)
@@ -505,7 +438,7 @@ class TelaInicio(ft.Column):
                     color=g.cor,
                     radius=26,
                     title=f"{g.total * 100 / total:.0f}%" if g.total / total >= 0.08 else "",
-                    title_style=ft.TextStyle(size=11, color=ft.Colors.WHITE, font_family=FONTE_BOLD),
+                    title_style=ft.TextStyle(size=13, color=ft.Colors.WHITE, font_family=FONTE_BOLD),
                 )
                 for g in principais
             ]
@@ -600,60 +533,6 @@ class TelaInicio(ft.Column):
         )
         return cartao(ft.Column([cabecalho, corpo], spacing=10, scroll=ft.ScrollMode.AUTO), height=ALTURA_GRAFICOS, col={"md": 6})
 
-    def cartao_dias(self, ano: int, mes: int, dias_no_mes: int) -> ft.Container:
-        por_dia = gastos_por_dia(self.con, ano, mes)
-        if not por_dia:
-            corpo = vazio("Sem gastos por enquanto")
-        else:
-            maior_dia = max(por_dia, key=por_dia.get)
-            maior = reais(por_dia[maior_dia])
-            grupos = [
-                fc.BarChartGroup(
-                    x=dia,
-                    rods=[
-                        fc.BarChartRod(
-                            from_y=0,
-                            to_y=reais(por_dia.get(dia, 0)),
-                            width=7,
-                            color=ft.Colors.PRIMARY if dia == maior_dia else ft.Colors.with_opacity(0.45, ft.Colors.PRIMARY),
-                            border_radius=4,
-                            tooltip=fc.BarChartRodTooltip(text=f"Dia {dia}\n{formatar(por_dia.get(dia, 0))}", text_style=estilo_tooltip()),
-                        )
-                    ],
-                )
-                for dia in range(1, dias_no_mes + 1)
-            ]
-            grafico = fc.BarChart(
-                groups=grupos,
-                max_y=maior,
-                group_spacing=3,
-                left_axis=fc.ChartAxis(show_labels=False, label_size=0),
-                bottom_axis=fc.ChartAxis(
-                    labels=[
-                        fc.ChartAxisLabel(value=d, label=ft.Text(str(d), size=11, color=ft.Colors.ON_SURFACE_VARIANT))
-                        for d in (1, 10, 20, dias_no_mes)
-                    ],
-                    label_size=22,
-                ),
-                horizontal_grid_lines=None,
-                vertical_grid_lines=None,
-                tooltip=tooltip_barras(),
-                interactive=True,
-                expand=True,
-            )
-            corpo = ft.Column(
-                [
-                    ft.Container(grafico, height=ALTURA_GRAFICOS - 110),
-                    ft.Text(
-                        f"Dia mais caro: {maior_dia}, com {formatar(por_dia[maior_dia])}",
-                        size=12,
-                        color=ft.Colors.ON_SURFACE_VARIANT,
-                    ),
-                ],
-                spacing=4,
-            )
-        return cartao(ft.Column([subtitulo("Gastos por dia"), corpo], spacing=10), height=ALTURA_GRAFICOS, col={"md": 6})
-
     def cartao_meses(self, ano: int) -> ft.Container:
         por_mes = gastos_por_mes(self.con, ano)
         if not por_mes:
@@ -683,10 +562,10 @@ class TelaInicio(ft.Column):
                 left_axis=fc.ChartAxis(show_labels=False, label_size=0),
                 bottom_axis=fc.ChartAxis(
                     labels=[
-                        fc.ChartAxisLabel(value=m, label=ft.Text(MESES[m - 1][:1], size=11, color=ft.Colors.ON_SURFACE_VARIANT))
+                        fc.ChartAxisLabel(value=m, label=ft.Text(MESES[m - 1][:3], size=13, color=ft.Colors.ON_SURFACE_VARIANT))
                         for m in range(1, 13)
                     ],
-                    label_size=22,
+                    label_size=30,
                 ),
                 horizontal_grid_lines=None,
                 vertical_grid_lines=None,
@@ -716,7 +595,7 @@ class TelaInicio(ft.Column):
             self.fixas.controls = []
             return
         pagas = sum(1 for _, pago in situacao if pago) + sum(1 for f in faturas if f.pago >= f.total)
-        falta = sum(repo.valor_estimado(f) for f, pago in situacao if not pago) + sum(max(f.total - f.pago, 0) for f in faturas)
+        falta = sum(repo.valor_estimado(f, ano, mes) for f, pago in situacao if not pago) + sum(max(f.total - f.pago, 0) for f in faturas)
         total_itens = len(situacao) + len(faturas)
         self.fixas_resumo.value = (
             f"{pagas} de {total_itens} pagas" + (f", faltam {formatar(falta)}" if falta else ". Tudo pago!")
@@ -726,7 +605,7 @@ class TelaInicio(ft.Column):
             campo = ft.TextField(
                 label="Quanto foi este mês?",
                 prefix=ft.Text("R$ "),
-                value=formatar(repo.valor_estimado(fixa)).removeprefix("R$ "),
+                value=formatar(repo.valor_estimado(fixa, ano, mes)).removeprefix("R$ "),
                 autofocus=True,
             )
 
@@ -782,7 +661,7 @@ class TelaInicio(ft.Column):
             if pago_id:
                 linha = self.con.execute("SELECT valor FROM movimentacao WHERE id = ?", (pago_id,)).fetchone()
                 return linha["valor"] if linha else fixa.valor
-            return repo.valor_estimado(fixa)
+            return repo.valor_estimado(fixa, ano, mes)
 
         self.fixas.controls = [
             ft.Row(
@@ -855,38 +734,4 @@ class TelaInicio(ft.Column):
                 ],
                 spacing=12,
             ),
-        )
-
-    def linha(self, m: dict, mostrar_ano: bool = False) -> ft.Row:
-        if m["tipo"] == "transferencia":
-            marca = bolinha("swap_horiz_rounded", ft.Colors.OUTLINE)
-            valor, cor_valor = formatar(m["valor"]), None
-            nome = m["descricao"] or "Transferência"
-            detalhe = f"{m['conta_nome']} para {m['conta_destino_nome']}"
-        else:
-            receita = m["tipo"] == "receita"
-            marca = bolinha(m["categoria_icone"], m["categoria_cor"])
-            valor = formatar(m["valor"] if receita else -m["valor"], sinal=True)
-            cor_valor = COR_RECEITA if receita else COR_DESPESA
-            nome = m["descricao"] or m["categoria_nome"]
-            detalhe = m["categoria_nome"]
-        return ft.Row(
-            [
-                marca,
-                ft.Column(
-                    [
-                        ft.Text(nome, font_family=FONTE_SEMI),
-                        ft.Text(
-                            f"{formatar_data(m['data']) if mostrar_ano else data_amigavel(m['data'])}, {detalhe}",
-                            size=12,
-                            color=ft.Colors.ON_SURFACE_VARIANT,
-                        ),
-                    ],
-                    spacing=0,
-                    expand=True,
-                ),
-                ft.Text(valor, size=15, font_family=FONTE_BOLD, color=cor_valor),
-            ],
-            spacing=12,
-            height=58,
         )

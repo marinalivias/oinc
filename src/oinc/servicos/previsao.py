@@ -208,7 +208,7 @@ def projetar(
                 (inicio, amanha_iso),
             ).fetchone()[0]
             partes["Fatura do cartão"] = sum(max(divida(con, c, hoje), 0) for c in RepositorioContas(con).cartoes())
-            partes["Contas fixas"] = sum(fixas.valor_estimado(f) for f, pago in fixas.situacao_mes(ano, mes) if not pago)
+            partes["Contas fixas"] = sum(fixas.valor_estimado(f, ano, mes) for f, pago in fixas.situacao_mes(ano, mes) if not pago)
             partes["Parcelas"] = agendado_d
             partes["Gastos do dia a dia"] = max(base.variaveis - feitas_var, 0)
         else:

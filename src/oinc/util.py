@@ -79,3 +79,13 @@ def somar_meses(ano: int, mes: int, quantidade: int) -> tuple[int, int]:
 
 def nome_mes(ano: int, mes: int) -> str:
     return f"{MESES[mes - 1]} de {ano}"
+
+
+def curto(centavos: int) -> str:
+    reais = centavos / 100
+    sinal = "-" if reais < 0 else ""
+    reais = abs(reais)
+    if reais >= 1000:
+        texto = f"{reais / 1000:.1f}".rstrip("0").rstrip(".").replace(".", ",")
+        return f"{sinal}R$ {texto} mil"
+    return f"{sinal}R$ {reais:.0f}"

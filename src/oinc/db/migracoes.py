@@ -127,6 +127,20 @@ MIGRACOES = [
     """
     ALTER TABLE conta ADD COLUMN cor TEXT;
     """,
+    """
+    ALTER TABLE conta_fixa ADD COLUMN reajuste_valor INTEGER;
+    ALTER TABLE conta_fixa ADD COLUMN reajuste_inicio TEXT;
+
+    CREATE TABLE plano (
+        id TEXT PRIMARY KEY,
+        tipo TEXT NOT NULL CHECK (tipo IN ('meta', 'cenario')),
+        nome TEXT NOT NULL,
+        dados TEXT NOT NULL DEFAULT '{}',
+        criado_em TEXT NOT NULL,
+        atualizado_em TEXT NOT NULL,
+        excluido INTEGER NOT NULL DEFAULT 0
+    );
+    """,
 ]
 
 

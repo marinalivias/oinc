@@ -449,3 +449,21 @@ class ComoFunciona(ft.Column):
         self.caixa.visible = not self.caixa.visible
         self.botao.icon = ft.Icons.EXPAND_LESS_ROUNDED if self.caixa.visible else ft.Icons.HELP_OUTLINE_ROUNDED
         self.update()
+
+
+class Oculto(ft.Column):
+    def __init__(self, conteudo: ft.Control, rotulo: str, icone=ft.Icons.TUNE_ROUNDED):
+        self.icone = icone
+        self.caixa = ft.Container(conteudo, visible=False, padding=ft.Padding.only(top=6))
+        self.botao = ft.TextButton(
+            rotulo,
+            icon=icone,
+            on_click=self.alternar,
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=6, vertical=0)),
+        )
+        super().__init__([self.botao, self.caixa], spacing=4, tight=True)
+
+    def alternar(self, _):
+        self.caixa.visible = not self.caixa.visible
+        self.botao.icon = ft.Icons.EXPAND_LESS_ROUNDED if self.caixa.visible else self.icone
+        self.update()

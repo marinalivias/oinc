@@ -9,7 +9,7 @@ from oinc.util import agora
 
 FORMATO = 1
 
-CADASTROS = ["conta", "categoria", "cofrinho", "conta_fixa"]
+CADASTROS = ["conta", "categoria", "cofrinho", "conta_fixa", "plano"]
 REGISTROS = ["movimentacao", "cofrinho_movimento"]
 ORDEM = CADASTROS + REGISTROS
 
@@ -18,6 +18,7 @@ NOMES = {
     "categoria": "categorias",
     "cofrinho": "cofrinhos",
     "conta_fixa": "contas fixas",
+    "plano": "metas e cenários",
     "movimentacao": "lançamentos",
     "cofrinho_movimento": "movimentos de cofrinho",
 }
@@ -136,6 +137,8 @@ def _chave_natural(tabela: str, linha: dict, ids: dict[str, dict[str, str]]):
         return (linha.get("nome", "").strip().lower(),)
     if tabela == "conta_fixa":
         return (linha.get("descricao", "").strip().lower(),)
+    if tabela == "plano":
+        return (linha.get("tipo"), linha.get("nome", "").strip().lower())
     return None
 
 

@@ -9,7 +9,6 @@ from oinc.erros import ErroValidacao
 from oinc.modelos import TIPOS_CONTA, Conta, Movimentacao
 from oinc.repositorios.cofrinhos import RepositorioCofrinhos
 from oinc.repositorios.contas import RepositorioContas
-from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.cartao import comprometido, divida
 from oinc.servicos.saldo import amanha, saldos_por_conta
 from oinc.telas.componentes import (
@@ -21,7 +20,6 @@ from oinc.telas.componentes import (
     bolinha,
     cartao,
     confirmar,
-    data_amigavel,
     estilo_tooltip,
     realce,
     titulo,
@@ -177,8 +175,8 @@ class TelaContas(ft.Column):
             max_y=maximo + folga,
             left_axis=fc.ChartAxis(show_labels=False, label_size=0),
             bottom_axis=fc.ChartAxis(
-                labels=[fc.ChartAxisLabel(value=i, label=ft.Text(nome, size=10, color=ft.Colors.ON_SURFACE_VARIANT)) for i, (nome, _) in enumerate(valores)],
-                label_size=18,
+                labels=[fc.ChartAxisLabel(value=i, label=ft.Text(nome, size=13, color=ft.Colors.ON_SURFACE_VARIANT)) for i, (nome, _) in enumerate(valores)],
+                label_size=30,
             ),
             horizontal_grid_lines=None,
             vertical_grid_lines=None,
@@ -186,25 +184,6 @@ class TelaContas(ft.Column):
             interactive=True,
             expand=True,
         )
-        ultimos = RepositorioMovimentacoes(self.con)._listar("AND (m.conta_id = ? OR m.conta_destino_id = ?)", [conta.id, conta.id], 3)
-
-        def linha(m):
-            if m["tipo"] == "transferencia":
-                entrada = m["conta_destino_id"] == conta.id
-                valor, marca = (m["valor"] if entrada else -m["valor"]), bolinha("swap_horiz_rounded", ft.Colors.OUTLINE, 28)
-            else:
-                valor = m["valor"] if m["tipo"] == "receita" else -m["valor"]
-                marca = bolinha(m["categoria_icone"], m["categoria_cor"] or "#A8A0A6", 28)
-            return ft.Row(
-                [
-                    marca,
-                    ft.Text(m["descricao"] or m["categoria_nome"] or "Transferência", size=13, expand=True, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS),
-                    ft.Text(data_amigavel(m["data"]), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
-                    ft.Text(formatar(valor, sinal=True), size=13, font_family=FONTE_SEMI, color=COR_RECEITA if valor > 0 else COR_DESPESA),
-                ],
-                spacing=8,
-            )
-
         parte = saldo / total if total > 0 and saldo > 0 else 0
         acoes = [
             ft.PopupMenuItem(content="Ver lançamentos", icon=ft.Icons.RECEIPT_LONG_ROUNDED, on_click=lambda _: self.abrir_lancamentos and self.abrir_lancamentos(conta.id)),
@@ -249,9 +228,7 @@ class TelaContas(ft.Column):
                             spacing=12,
                             wrap=True,
                         ),
-                        ft.Container(grafico, height=110),
-                        ft.Divider(height=6),
-                        ft.Column([linha(m) for m in ultimos] or [ft.Text("Sem lançamentos ainda", size=12, color=ft.Colors.ON_SURFACE_VARIANT)], spacing=6),
+                        ft.Container(grafico, height=130),
                     ],
                     spacing=8,
                 ),
@@ -261,7 +238,7 @@ class TelaContas(ft.Column):
                 border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
                 on_click=lambda _: self.abrir_lancamentos and self.abrir_lancamentos(conta.id),
                 tooltip="Clique para ver os lançamentos desta conta",
-                height=470,
+                height=360,
                 col={"xs": 12, "md": 6, "xl": 4},
             )
         )

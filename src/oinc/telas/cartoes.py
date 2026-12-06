@@ -274,10 +274,10 @@ class TelaCartoes(ft.Column):
             left_axis=fc.ChartAxis(show_labels=False, label_size=0),
             bottom_axis=fc.ChartAxis(
                 labels=[
-                    fc.ChartAxisLabel(value=i, label=ft.Text(MESES[h.mes - 1][:3], size=11, color=ft.Colors.ON_SURFACE_VARIANT))
+                    fc.ChartAxisLabel(value=i, label=ft.Text(MESES[h.mes - 1][:3], size=13, color=ft.Colors.ON_SURFACE_VARIANT))
                     for i, h in enumerate(historico)
                 ],
-                label_size=24,
+                label_size=30,
             ),
             horizontal_grid_lines=None,
             vertical_grid_lines=None,

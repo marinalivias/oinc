@@ -80,7 +80,15 @@ class ContaFixa:
     inicio: str | None = None
     dia_flexivel: int = 0
     valor_variavel: int = 0
+    reajuste_valor: int | None = None
+    reajuste_inicio: str | None = None
     id: str = field(default_factory=novo_id)
+
+    def reajustada(self, ano: int, mes: int) -> bool:
+        if not self.reajuste_valor or not self.reajuste_inicio:
+            return False
+        a, m = map(int, self.reajuste_inicio.split("-")[:2])
+        return (ano, mes) >= (a, m)
 
     def parcela(self, ano: int, mes: int) -> int | None:
         if not self.parcela_total or not self.inicio:
@@ -91,6 +99,14 @@ class ContaFixa:
     def vale_no_mes(self, ano: int, mes: int) -> bool:
         numero = self.parcela(ano, mes)
         return numero is None or 1 <= numero <= self.parcela_total
+
+
+@dataclass
+class Plano:
+    tipo: str
+    nome: str
+    dados: str = "{}"
+    id: str = field(default_factory=novo_id)
 
 
 @dataclass

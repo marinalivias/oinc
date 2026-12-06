@@ -32,6 +32,11 @@ class RepositorioContasFixas(Repositorio[ContaFixa]):
                 raise ErroValidacao("O número de parcelas precisa ser maior que zero")
             if not fixa.inicio:
                 raise ErroValidacao("Informe em que parcela você está")
+        if fixa.reajuste_valor is not None:
+            if fixa.reajuste_valor <= 0:
+                raise ErroValidacao("O novo valor precisa ser maior que zero")
+            if not fixa.reajuste_inicio:
+                raise ErroValidacao("Informe a partir de quando muda o valor")
 
     def ativas(self, ano: int | None = None, mes: int | None = None) -> list[ContaFixa]:
         fixas = [f for f in self.listar() if f.ativa]
@@ -39,7 +44,12 @@ class RepositorioContasFixas(Repositorio[ContaFixa]):
             return fixas
         return [f for f in fixas if f.vale_no_mes(ano, mes)]
 
-    def valor_estimado(self, fixa: ContaFixa) -> int:
+    def valor_estimado(self, fixa: ContaFixa, ano: int | None = None, mes: int | None = None) -> int:
+        if ano is None:
+            hoje = date.today()
+            ano, mes = hoje.year, hoje.month
+        if fixa.reajustada(ano, mes):
+            return fixa.reajuste_valor
         if not fixa.valor_variavel:
             return fixa.valor
         linhas = self.con.execute(
@@ -49,7 +59,7 @@ class RepositorioContasFixas(Repositorio[ContaFixa]):
         return sum(l["valor"] for l in linhas) // len(linhas) if linhas else fixa.valor
 
     def total_mes(self, ano: int, mes: int) -> int:
-        return sum(self.valor_estimado(f) for f in self.ativas(ano, mes))
+        return sum(self.valor_estimado(f, ano, mes) for f in self.ativas(ano, mes))
 
     def total_mensal(self) -> int:
         return sum(self.valor_estimado(f) for f in self.ativas())
@@ -71,7 +81,7 @@ class RepositorioContasFixas(Repositorio[ContaFixa]):
         dia = min(fixa.dia, calendar.monthrange(ano, mes)[1])
         mov = Movimentacao(
             tipo="despesa",
-            valor=valor or fixa.valor,
+            valor=valor or self.valor_estimado(fixa, ano, mes),
             data=date(ano, mes, dia).isoformat(),
             conta_id=fixa.conta_id,
             descricao=fixa.descricao,

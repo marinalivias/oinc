@@ -124,7 +124,7 @@ class TelaGraficos(ft.Column):
                             fc.BarChartRod(
                                 from_y=0,
                                 to_y=round(valor / 100, 2),
-                                width=7,
+                                width=10,
                                 color=cor,
                                 border_radius=3,
                                 tooltip=fc.BarChartRodTooltip(text=f"{MESES[mes - 1]}\n{nome}: {formatar(valor)}", text_style=estilo_tooltip()),
@@ -143,10 +143,10 @@ class TelaGraficos(ft.Column):
                 left_axis=fc.ChartAxis(show_labels=False, label_size=0),
                 bottom_axis=fc.ChartAxis(
                     labels=[
-                        fc.ChartAxisLabel(value=mes, label=ft.Text(MESES[mes - 1][:3], size=11, color=ft.Colors.ON_SURFACE_VARIANT))
+                        fc.ChartAxisLabel(value=mes, label=ft.Text(MESES[mes - 1][:3], size=13, color=ft.Colors.ON_SURFACE_VARIANT))
                         for mes in range(1, 13)
                     ],
-                    label_size=24,
+                    label_size=30,
                 ),
                 horizontal_grid_lines=fc.ChartGridLines(color=ft.Colors.OUTLINE_VARIANT, width=1, dash_pattern=[3, 3]),
                 vertical_grid_lines=None,

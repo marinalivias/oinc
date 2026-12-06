@@ -1,4 +1,3 @@
-import calendar
 import sqlite3
 from datetime import date
 
@@ -572,13 +571,8 @@ class TelaMovimentacoes(ft.Column):
 
         if termo:
             terceiro = numero("Lançamentos", str(len(movs)), ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER)
-            quarto = numero("Média por gasto", formatar(despesas // len(gastos)) if gastos else formatar(0), ft.Colors.SURFACE_CONTAINER_HIGH, ft.Colors.ON_SURFACE_VARIANT)
         else:
-            hoje_ = date.today()
-            atual = (self.seletor.ano, self.seletor.mes) == (hoje_.year, hoje_.month)
-            dias = hoje_.day if atual else calendar.monthrange(self.seletor.ano, self.seletor.mes)[1]
             terceiro = numero("Sobrou", formatar(receitas - despesas, sinal=True), ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER)
-            quarto = numero("Média por dia", formatar(despesas // max(dias, 1)), ft.Colors.SURFACE_CONTAINER_HIGH, ft.Colors.ON_SURFACE_VARIANT)
         blocos = [
             ft.Row(
                 [
@@ -587,10 +581,9 @@ class TelaMovimentacoes(ft.Column):
                 ],
                 spacing=10,
             ),
-            ft.Row([terceiro, quarto], spacing=10),
+            ft.Row([terceiro], spacing=10),
         ]
         if gastos:
-            hoje = date.today()
             if termo:
                 meses = {}
                 for m in gastos:
@@ -610,19 +603,6 @@ class TelaMovimentacoes(ft.Column):
                                 size=12,
                                 color=ft.Colors.ON_SURFACE_VARIANT,
                             )
-                        ],
-                    )
-                )
-            else:
-                atual = (self.seletor.ano, self.seletor.mes) == (hoje.year, hoje.month)
-                dias = hoje.day if atual else calendar.monthrange(self.seletor.ano, self.seletor.mes)[1]
-                maior = max(gastos, key=lambda m: m["valor"])
-                blocos.append(
-                    self.bloco(
-                        "Em números",
-                        [
-                            self.linha_info(ft.Icons.RECEIPT_ROUNDED, "Gastos lançados", str(len(gastos))),
-                            self.linha_info(ft.Icons.TRENDING_UP_ROUNDED, "Maior gasto", f"{maior['descricao'] or maior['categoria_nome']}, {formatar(maior['valor'])}"),
                         ],
                     )
                 )
@@ -655,33 +635,7 @@ class TelaMovimentacoes(ft.Column):
                     ],
                 )
             )
-            metodos = {}
-            for m in gastos:
-                nome = METODOS.get(m.get("metodo") or "", "Sem método")
-                metodos[nome] = metodos.get(nome, 0) + m["valor"]
-            blocos.append(
-                self.bloco(
-                    "Como pagou",
-                    [
-                        ft.Row(
-                            [ft.Text(nome, expand=True, size=13), ft.Text(f"{formatar(valor)}  ({valor * 100 / despesas:.0f}%)", size=13, color=ft.Colors.ON_SURFACE_VARIANT)]
-                        )
-                        for nome, valor in sorted(metodos.items(), key=lambda x: -x[1])
-                    ],
-                )
-            )
         self.painel.controls = blocos
-
-    @staticmethod
-    def linha_info(icone_, rotulo, valor):
-        return ft.Row(
-            [
-                ft.Icon(icone_, size=18, color=ft.Colors.PRIMARY),
-                ft.Text(rotulo, expand=True, size=13, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text(valor, size=13, font_family=FONTE_SEMI),
-            ],
-            spacing=8,
-        )
 
     def recarregar(self) -> None:
         contas = RepositorioContas(self.con).listar()

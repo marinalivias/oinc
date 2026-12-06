@@ -254,19 +254,6 @@ class TelaCategorias(ft.Column):
                     color=ft.Colors.ON_SURFACE_VARIANT,
                 )
             )
-        if filhas:
-            chips = []
-            for f in filhas:
-                valor = totais.get(f.id, (0, 0))[0]
-                chips.append(
-                    ft.Container(
-                        ft.Text(f"{f.nome} {formatar(valor).replace(',00', '')}" if valor else f.nome, size=11),
-                        bgcolor=ft.Colors.with_opacity(0.16, categoria.cor),
-                        border_radius=12,
-                        padding=ft.Padding.symmetric(horizontal=8, vertical=3),
-                    )
-                )
-            linhas.append(ft.Row(chips, spacing=4, scroll=ft.ScrollMode.HIDDEN))
         return realce(ft.Container(
             ft.Column(linhas, spacing=8),
             padding=16,
@@ -274,7 +261,7 @@ class TelaCategorias(ft.Column):
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             on_click=lambda _: self.abrir_detalhe(categoria),
-            height=214,
+            height=170,
             clip_behavior=ft.ClipBehavior.HARD_EDGE,
             col={"xs": 12, "sm": 6, "lg": 4, "xl": 3},
         ))
@@ -316,10 +303,10 @@ class TelaCategorias(ft.Column):
             left_axis=fc.ChartAxis(show_labels=False, label_size=0),
             bottom_axis=fc.ChartAxis(
                 labels=[
-                    fc.ChartAxisLabel(value=i, label=ft.Text(MESES[m - 1][:3], size=12, color=ft.Colors.ON_SURFACE_VARIANT))
+                    fc.ChartAxisLabel(value=i, label=ft.Text(MESES[m - 1][:3], size=13, color=ft.Colors.ON_SURFACE_VARIANT))
                     for i, (_, m, _) in enumerate(pontos)
                 ],
-                label_size=24,
+                label_size=30,
             ),
             horizontal_grid_lines=None,
             vertical_grid_lines=None,

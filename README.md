@@ -12,9 +12,12 @@ Os dados ficam num banco SQLite no próprio computador. Não tem login, servidor
 - **Lançamentos:** entradas, gastos e transferências, agrupados por dia, com um resumo ao lado, com método de pagamento (Pix, débito, crédito, dinheiro, boleto), compras parceladas no crédito e busca em todos os meses
 - **Contas fixas:** cadastradas uma vez, aparecem todo mês no Início para marcar como pagas
 - **Categorias:** cards com o gasto do mês, a média dos meses anteriores e um limite mensal opcional. Clicando, mostra os últimos 6 meses e os lançamentos.
-- **Planejamento:**
-  - previsão do saldo para 3, 6 ou 12 meses, usando a média real dos seus gastos, as contas fixas, as parcelas e os cofrinhos
-  - simulações (cortar uma categoria, compra à vista ou parcelada, mudança de renda, conta fixa nova) comparadas com a previsão atual
+- **Planejamento**, em abas:
+  - previsão do saldo para 3, 6 ou 12 meses, com o detalhe de cada mês
+  - simular: "posso comprar?" e cenários salvos para comparar no gráfico
+  - metas: quanto quer ter e até quando, e quanto guardar por mês para chegar lá
+  - orçamento: limite por categoria e quanto já foi gasto no mês
+  - contas fixas, inclusive com mudança de valor a partir de um mês
 - **Gráficos:**
   - o ano mês a mês, médias de renda e gastos, gastos por categoria e por forma de pagamento
   - histórico de todos os meses

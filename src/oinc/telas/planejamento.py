@@ -4,37 +4,154 @@ from datetime import date
 import flet as ft
 import flet_charts as fc
 
+from oinc import preferencias
 from oinc.erros import ErroValidacao
 from oinc.modelos import METODOS, ContaFixa
 from oinc.repositorios.categorias import RepositorioCategorias
 from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
-from oinc import preferencias
+from oinc.servicos.planos import (
+    Cenario,
+    Meta,
+    avaliar_meta,
+    cenarios,
+    excluir_plano,
+    meses_ate,
+    metas,
+    nome_mes_futuro,
+    orcamento_mes,
+    posso_comprar,
+    salvar_cenario,
+    salvar_meta,
+)
 from oinc.servicos.previsao import ENTRADAS, TIPOS_AJUSTE, Ajuste, base_mensal, projetar
-from oinc.telas.componentes import estilo_segmentos, segmento, avisar, bolinha, cartao, confirmar, titulo, vazio, estilo_tooltip, tooltip_barras, tooltip_linhas, ComoFunciona
-from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BOLD, FONTE_SEMI
+from oinc.telas.componentes import (
+    ComoFunciona,
+    Oculto,
+    avisar,
+    bolinha,
+    cartao,
+    confirmar,
+    estilo_segmentos,
+    estilo_tooltip,
+    linha_filtros,
+    segmento,
+    titulo,
+    tooltip_linhas,
+    vazio,
+)
+from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BLACK, FONTE_BOLD, FONTE_SEMI
 from oinc.util import MESES, formatar, para_centavos, somar_meses
 
 SEM_METODO = "nenhum"
+CORES_CENARIO = [ft.Colors.SECONDARY, ft.Colors.TERTIARY, "#7DB4E6"]
+ABAS = [("previsao", "Previsão"), ("simular", "Simular"), ("metas", "Metas"), ("orcamento", "Orçamento"), ("fixas", "Contas fixas")]
 
 
 def subtitulo(texto: str) -> ft.Text:
     return ft.Text(texto, size=16, font_family=FONTE_BOLD)
 
 
+def opcoes_meses(quantos: int = 24, desde: int = 1) -> list[ft.DropdownOption]:
+    hoje = date.today()
+    opcoes = []
+    for i in range(desde, desde + quantos):
+        ano, mes = somar_meses(hoje.year, hoje.month, i)
+        opcoes.append(ft.DropdownOption(key=f"{ano:04d}-{mes:02d}", text=f"{MESES[mes - 1]} de {ano}"))
+    return opcoes
+
+
+def grafico_saldo(series: list[tuple[str, list, str, bool]], altura: int = 260) -> ft.Control:
+    base = series[0][1]
+    valores = [m.saldo / 100 for _, pontos, _, _ in series for m in pontos] + [0]
+    minimo, maximo = min(valores), max(valores)
+    folga = max((maximo - minimo) * 0.12, 1)
+    passo = 1 if len(base) <= 7 else 2
+
+    def linha(nome, pontos, cor, tracejado):
+        return fc.LineChartData(
+            points=[
+                fc.LineChartDataPoint(
+                    i,
+                    round(m.saldo / 100, 2),
+                    tooltip=fc.LineChartDataPointTooltip(text=f"{nome}\n{m.nome}: {formatar(m.saldo)}", text_style=estilo_tooltip()),
+                )
+                for i, m in enumerate(pontos)
+            ],
+            curved=True,
+            prevent_curve_over_shooting=True,
+            color=cor,
+            stroke_width=3,
+            dash_pattern=[7, 5] if tracejado else None,
+            below_line_bgcolor=None if tracejado else ft.Colors.with_opacity(0.1, cor),
+            point=len(pontos) <= 13,
+        )
+
+    intervalo = max((maximo - minimo + 2 * folga) / 4, 1)
+    grafico = fc.LineChart(
+        data_series=[linha(*s) for s in series],
+        min_y=minimo - folga,
+        max_y=maximo + folga,
+        left_axis=fc.ChartAxis(show_labels=False, label_size=0),
+        bottom_axis=fc.ChartAxis(
+            labels=[
+                fc.ChartAxisLabel(value=i, label=ft.Text("Hoje" if i == 0 else m.nome, size=13, color=ft.Colors.ON_SURFACE_VARIANT))
+                for i, m in enumerate(base)
+                if i % passo == 0
+            ],
+            label_size=30,
+        ),
+        horizontal_grid_lines=fc.ChartGridLines(interval=intervalo, color=ft.Colors.OUTLINE_VARIANT, width=1, dash_pattern=[3, 4]),
+        vertical_grid_lines=None,
+        baseline_y=0,
+        tooltip=tooltip_linhas(),
+        interactive=True,
+        expand=True,
+    )
+    return ft.Container(grafico, height=altura, padding=ft.Padding.only(right=12, top=8))
+
+
+def legenda(itens: list[tuple[str, str]]) -> ft.Row:
+    return ft.Row(
+        [
+            ft.Row([ft.Container(width=16, height=4, bgcolor=cor, border_radius=2), ft.Text(texto, size=13)], spacing=6, tight=True)
+            for cor, texto in itens
+        ],
+        spacing=18,
+        wrap=True,
+    )
+
+
+def numero(rotulo: str, valor: int, cor=None, col=None) -> ft.Container:
+    return cartao(
+        ft.Column(
+            [
+                ft.Text(rotulo, size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Text(formatar(valor), size=22, font_family=FONTE_BLACK, color=cor, no_wrap=True),
+            ],
+            spacing=2,
+        ),
+        height=96,
+        col=col or {"xs": 12, "sm": 4},
+    )
+
+
 class TelaPlanejamento(ft.Column):
     def __init__(self, page: ft.Page, con: sqlite3.Connection):
-        super().__init__(expand=True, spacing=14, scroll=ft.ScrollMode.AUTO)
+        super().__init__(expand=True, spacing=16, scroll=ft.ScrollMode.AUTO)
         self._page = page
         self.con = con
         self.fixas_repo = RepositorioContasFixas(con)
-        self.ajustes: list[Ajuste] = []
+        self.aba = "previsao"
+        self.abas = ft.SegmentedButton(
+            segments=[segmento(k, v) for k, v in ABAS],
+            selected=["previsao"],
+            show_selected_icon=False,
+            style=estilo_segmentos(),
+            on_change=self.trocar_aba,
+        )
         self.horizonte = ft.SegmentedButton(
-            segments=[
-                segmento("3", "3 meses"),
-                segmento("6", "6 meses"),
-                segmento("12", "12 meses"),
-            ],
+            segments=[segmento("3", "3 meses"), segmento("6", "6 meses"), segmento("12", "12 meses")],
             selected=["6"],
             show_selected_icon=False,
             style=estilo_segmentos(),
@@ -51,114 +168,29 @@ class TelaPlanejamento(ft.Column):
             on_blur=self.salvar_renda,
         )
         self.ajuda_renda = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
-        self.numeros = ft.ResponsiveRow(spacing=12, run_spacing=12)
-        self.escolha_mes = ft.Row(spacing=6, wrap=True, run_spacing=6)
-        self.detalhe = ft.Column(spacing=4)
-        self.mes_detalhe = 0
-        self.previstos = []
-        self.grafico = ft.Container(height=220)
-        self.legenda = ft.Row(spacing=16, wrap=True)
-        self.frase = ft.Text(size=15, font_family=FONTE_SEMI)
-        self.tabela = ft.Column(spacing=0)
-        self.lista_ajustes = ft.Row(wrap=True, spacing=8, run_spacing=8)
-        self.lista_fixas = ft.Column(spacing=0)
-        self.total_fixas = ft.Text(color=ft.Colors.ON_SURFACE_VARIANT)
-        self.explicacao = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.mostrar_cenarios: set[str] = set()
+        self.compra_valor = ft.TextField(label="Valor", prefix=ft.Text("R$ "), expand=True, on_submit=self.calcular_compra)
+        self.compra_parcelas = ft.TextField(
+            label="Parcelas", value="1", width=110, input_filter=ft.NumbersOnlyInputFilter(), on_submit=self.calcular_compra
+        )
+        self.compra_resposta = ft.Container(visible=False)
+        self.corpo = ft.Column(spacing=16)
         self.controls = [
-            ft.Row(
-                [
-                    titulo("Planejamento"),
-                    ft.FilledButton("Simular", icon=ft.Icons.SCIENCE_ROUNDED, on_click=lambda _: self.novo_ajuste()),
-                ],
-                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-            ),
-            cartao(
-                ft.Column(
-                    [
-                        ft.Row([subtitulo("Previsão do seu dinheiro"), self.horizonte], alignment=ft.MainAxisAlignment.SPACE_BETWEEN, wrap=True),
-                        self.numeros,
-                        self.frase,
-                        self.grafico,
-                        self.legenda,
-                        ft.Divider(height=8),
-                        ft.Row(
-                            [
-                                ft.Column(
-                                    [self.renda, ft.Row([self.ajuda_renda, ft.TextButton("Usar a média", on_click=self.usar_media)], spacing=4)],
-                                    spacing=2,
-                                ),
-                                ft.Column([self.extras, self.cofrinhos], spacing=0),
-                            ],
-                            spacing=24,
-                            wrap=True,
-                            vertical_alignment=ft.CrossAxisAlignment.START,
-                        ),
-                        ComoFunciona(self.explicacao, "Como a previsão é calculada?"),
-                    ],
-                    spacing=10,
-                )
-            ),
-            cartao(
-                ft.Column(
-                    [
-                        subtitulo("Como a conta é feita"),
-                        self.escolha_mes,
-                        self.detalhe,
-                    ],
-                    spacing=10,
-                )
-            ),
-            cartao(
-                ft.Column(
-                    [
-                        ft.Row(
-                            [
-                                subtitulo("Simulações"),
-                                ft.Row(
-                                    [
-                                        ft.TextButton("Limpar", icon=ft.Icons.CLEAR_ALL_ROUNDED, on_click=self.limpar),
-                                        ft.OutlinedButton("Adicionar", icon=ft.Icons.ADD, on_click=lambda _: self.novo_ajuste()),
-                                    ],
-                                    spacing=4,
-                                ),
-                            ],
-                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                        ),
-                        ComoFunciona(
-                            "Teste ideias sem mudar nada de verdade: cortar um gasto, comprar algo parcelado, ganhar um aumento. "
-                            "O gráfico mostra a previsão atual e a simulada lado a lado."
-                        ),
-                        self.lista_ajustes,
-                    ],
-                    spacing=8,
-                )
-            ),
-            cartao(ft.Column([subtitulo("Mês a mês"), self.tabela], spacing=6)),
-            cartao(
-                ft.Column(
-                    [
-                        ft.Row(
-                            [
-                                subtitulo("Contas fixas"),
-                                ft.OutlinedButton("Nova conta fixa", icon=ft.Icons.ADD, on_click=lambda _: self.formulario_fixa()),
-                            ],
-                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                        ),
-                        self.total_fixas,
-                        self.lista_fixas,
-                    ],
-                    spacing=6,
-                )
-            ),
+            titulo("Planejamento"),
+            ft.Row([self.abas], scroll=ft.ScrollMode.AUTO),
+            self.corpo,
         ]
+
+    def trocar_aba(self, _):
+        self.aba = self.abas.selected[0]
+        self.atualizar()
 
     def atualizar(self, *_):
         self.recarregar()
         self._page.update()
 
-    def nome_categoria(self, categoria_id: str | None) -> str | None:
-        categoria = RepositorioCategorias(self.con).obter(categoria_id) if categoria_id else None
-        return categoria.nome if categoria else None
+    def opcoes(self) -> dict:
+        return dict(somar_cofrinhos=bool(self.cofrinhos.value), renda=self.renda_salva(), contar_extras=bool(self.extras.value))
 
     def renda_salva(self) -> int | None:
         valor = preferencias.ler().get("renda_mensal")
@@ -181,246 +213,293 @@ class TelaPlanejamento(ft.Column):
         preferencias.salvar("renda_mensal", None)
         self.atualizar()
 
-    def escolher_mes(self, indice: int) -> None:
-        self.mes_detalhe = indice
-        self.preencher_detalhe()
-        self._page.update()
+    def nome_categoria(self, categoria_id: str | None) -> str | None:
+        categoria = RepositorioCategorias(self.con).obter(categoria_id) if categoria_id else None
+        return categoria.nome if categoria else None
 
     def recarregar(self) -> None:
+        montar = {
+            "previsao": self.tela_previsao,
+            "simular": self.tela_simular,
+            "metas": self.tela_metas,
+            "orcamento": self.tela_orcamento,
+            "fixas": self.tela_fixas,
+        }[self.aba]
+        self.corpo.controls = montar()
+
+    def tela_previsao(self) -> list[ft.Control]:
         meses = int(self.horizonte.selected[0])
         base = base_mensal(self.con)
         renda = self.renda_salva()
-        opcoes = dict(somar_cofrinhos=bool(self.cofrinhos.value), renda=renda, contar_extras=bool(self.extras.value))
-        normal = projetar(self.con, meses, **opcoes)
-        simulado = projetar(self.con, meses, self.ajustes, **opcoes) if self.ajustes else None
-        self.previstos = simulado or normal
-        self.mes_detalhe = min(self.mes_detalhe, len(self.previstos) - 1)
-
+        previstos = projetar(self.con, meses, **self.opcoes())
+        fim = previstos[-1]
+        negativo = next((m for m in previstos if m.saldo < 0), None)
         self.renda.value = formatar(renda if renda is not None else base.salario).removeprefix("R$ ")
-        self.ajuda_renda.value = (
-            f"Média dos últimos {base.meses} meses: {formatar(base.salario)}" if base.meses else "Ainda sem histórico de salário"
-        )
+        self.ajuda_renda.value = f"Média dos últimos meses: {formatar(base.salario)}" if base.meses else "Ainda sem histórico de salário"
         self.extras.label = f"Contar entradas extras (média de {formatar(base.extras)})"
 
-        self.desenhar_grafico(normal, simulado)
-        hoje_valor = normal[0].inicio
-        fim = (simulado or normal)[-1]
-        futuros = (simulado or normal)[1:]
-        sobra = sum(m.entradas - m.saidas for m in futuros) // len(futuros) if futuros else 0
-
-        def numero(rotulo, valor, cor=None, ajuda=""):
-            return cartao(
-                ft.Column(
-                    [
-                        ft.Text(rotulo, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                        ft.Text(formatar(valor), size=20, font_family=FONTE_BOLD, color=cor),
-                        ft.Text(ajuda, size=11, color=ft.Colors.ON_SURFACE_VARIANT, visible=bool(ajuda)),
-                    ],
-                    spacing=2,
-                ),
-                height=100,
-                col={"xs": 6, "md": 3},
-            )
-
-        self.numeros.controls = [
-            numero("Você tem hoje", hoje_valor, ajuda="contas e cofrinhos" if self.cofrinhos.value else "só nas contas"),
-            numero(f"Fim de {MESES[normal[0].mes - 1].lower()}", (simulado or normal)[0].saldo, COR_DESPESA if (simulado or normal)[0].saldo < 0 else None),
-            numero(f"Fim de {MESES[fim.mes - 1].lower()}/{str(fim.ano)[2:]}", fim.saldo, COR_DESPESA if fim.saldo < 0 else COR_RECEITA),
-            numero("Sobra por mês", sobra, COR_RECEITA if sobra >= 0 else COR_DESPESA, "média dos próximos meses"),
-        ]
-
-        texto = f"Se tudo seguir como nos últimos meses, no fim de {MESES[fim.mes - 1].lower()} de {fim.ano} você terá {formatar(fim.saldo)}"
-        if simulado:
-            diferenca = simulado[-1].saldo - normal[-1].saldo
-            texto += f" com as simulações ({formatar(diferenca, sinal=True)} do que sem elas)"
-        negativo = next((m for m in (simulado or normal) if m.saldo < 0), None)
         if negativo:
-            texto += f". Atenção: o dinheiro acaba em {MESES[negativo.mes - 1].lower()}"
-        self.frase.value = texto + "."
-        self.frase.color = COR_DESPESA if negativo else None
-
-        if base.meses:
-            self.explicacao.value = (
-                f"Todo mês entram o salário e saem as contas fixas, as parcelas já lançadas e os gastos do dia a dia "
-                f"(média de {formatar(base.variaveis)} nos últimos {base.meses} meses). Neste mês, só conta o que ainda falta acontecer, "
-                "incluindo a fatura do cartão em aberto."
-            )
+            frase = f"Atenção: pela previsão o dinheiro acaba em {MESES[negativo.mes - 1].lower()}."
         else:
-            self.explicacao.value = "Ainda não há meses anteriores para tirar uma média. A previsão fica melhor conforme você registra os gastos."
+            frase = f"Se tudo seguir como nos últimos meses, você chega em {MESES[fim.mes - 1].lower()} de {fim.ano} com {formatar(fim.saldo)}."
 
-        self.lista_ajustes.controls = [
-            ft.Chip(
-                label=ft.Text(a.texto(self.nome_categoria(a.categoria_id))),
-                leading=ft.Icon(ft.Icons.SCIENCE_OUTLINED, size=16),
-                on_delete=self.remover(a),
-            )
-            for a in self.ajustes
-        ] or [ft.Text("Nenhuma simulação ainda.", size=12, color=ft.Colors.ON_SURFACE_VARIANT)]
-
-        self.preencher_detalhe()
-        self.preencher_tabela(normal, simulado)
-        self.preencher_fixas()
-
-    def preencher_detalhe(self) -> None:
-        self.escolha_mes.controls = [
-            ft.Chip(
-                label=ft.Text("Este mês" if i == 0 else m.nome),
-                selected=i == self.mes_detalhe,
-                on_select=lambda e, i=i: self.escolher_mes(i),
-            )
-            for i, m in enumerate(self.previstos)
-        ]
-        m = self.previstos[self.mes_detalhe]
-
-        def linha(rotulo, valor, entrada=None, forte=False, ajuda=""):
-            cor = None if entrada is None else (COR_RECEITA if entrada else COR_DESPESA)
-            texto_valor = formatar(valor) if entrada is None else formatar(valor if entrada else -valor, sinal=True)
-            return ft.Container(
+        explicacao = (
+            f"Todo mês entram o salário e saem as contas fixas, as parcelas já lançadas e os gastos do dia a dia "
+            f"(média de {formatar(base.variaveis)} nos últimos {base.meses} meses). Neste mês só conta o que ainda falta acontecer, "
+            "incluindo a fatura do cartão em aberto."
+            if base.meses
+            else "Ainda não há meses anteriores para tirar uma média. A previsão melhora conforme você registra os gastos."
+        )
+        ajustes = ft.Column(
+            [
                 ft.Row(
                     [
-                        ft.Column(
-                            [
-                                ft.Text(rotulo, font_family=FONTE_BOLD if forte else FONTE_SEMI),
-                                ft.Text(ajuda, size=11, color=ft.Colors.ON_SURFACE_VARIANT, visible=bool(ajuda)),
-                            ],
-                            spacing=0,
-                            expand=True,
-                        ),
-                        ft.Text(texto_valor, font_family=FONTE_BOLD, color=cor, size=16 if forte else 14),
-                    ]
+                        ft.Column([self.renda, ft.Row([self.ajuda_renda, ft.TextButton("Usar a média", on_click=self.usar_media)], spacing=4)], spacing=2),
+                        ft.Column([self.extras, self.cofrinhos], spacing=0),
+                    ],
+                    spacing=24,
+                    wrap=True,
+                    vertical_alignment=ft.CrossAxisAlignment.START,
                 ),
-                padding=ft.Padding.symmetric(vertical=6, horizontal=4),
-                border=ft.Border(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)) if not forte else None,
-            )
-
-        ajudas = {
-            "Salário": "já recebido este mês" if self.mes_detalhe == 0 and m.partes.get("Salário", 0) == 0 else "",
-            "Fatura do cartão": "fatura em aberto que ainda vai ser paga",
-            "Contas fixas": "as que ainda não foram marcadas como pagas" if self.mes_detalhe == 0 else "todas as contas fixas ativas",
-            "Parcelas": "parcelas e lançamentos já agendados",
-            "Gastos do dia a dia": "o que ainda deve sair este mês, pela média" if self.mes_detalhe == 0 else "média dos últimos meses",
-            "Guardar nos cofrinhos": "o que os cofrinhos pedem para cumprir o prazo",
-        }
-        linhas = [linha("Começa com", m.inicio, forte=True)]
-        for nome, valor in m.partes.items():
-            if valor or nome == "Salário":
-                linhas.append(linha(nome, valor, nome in ENTRADAS, ajuda=ajudas.get(nome, "")))
-        linhas.append(linha("Termina com", m.saldo, forte=True))
-        self.detalhe.controls = linhas
-
-    def desenhar_grafico(self, normal, simulado) -> None:
-        def serie(pontos, cor, tracejado=False):
-            return fc.LineChartData(
-                points=[
-                    fc.LineChartDataPoint(
-                        i,
-                        round(m.saldo / 100, 2),
-                        tooltip=fc.LineChartDataPointTooltip(text=f"{m.nome}\n{formatar(m.saldo)}", text_style=estilo_tooltip()),
-                    )
-                    for i, m in enumerate(pontos)
+            ],
+            spacing=8,
+        )
+        return [
+            linha_filtros(self.horizonte),
+            ft.ResponsiveRow(
+                [
+                    numero("Hoje", previstos[0].inicio),
+                    numero(f"Fim de {MESES[previstos[0].mes - 1].lower()}", previstos[0].saldo, COR_DESPESA if previstos[0].saldo < 0 else None, {"xs": 6, "sm": 4}),
+                    numero(f"Fim de {MESES[fim.mes - 1].lower()}", fim.saldo, COR_DESPESA if fim.saldo < 0 else COR_RECEITA, {"xs": 6, "sm": 4}),
                 ],
-                curved=True,
-                prevent_curve_over_shooting=True,
-                color=cor,
-                stroke_width=3,
-                dash_pattern=[6, 4] if tracejado else None,
-                below_line_bgcolor=None if tracejado else ft.Colors.with_opacity(0.12, cor),
-                point=True,
-            )
-
-        series = [serie(normal, ft.Colors.PRIMARY)]
-        if simulado:
-            series.append(serie(simulado, ft.Colors.SECONDARY, True))
-        valores = [m.saldo / 100 for m in normal + (simulado or [])] + [0]
-        minimo, maximo = min(valores), max(valores)
-        folga = max((maximo - minimo) * 0.12, 1)
-        rotulos = [
-            fc.ChartAxisLabel(value=i, label=ft.Text(m.nome, size=11, color=ft.Colors.ON_SURFACE_VARIANT))
-            for i, m in enumerate(normal)
-            if len(normal) <= 7 or i % 2 == 0
+                spacing=12,
+                run_spacing=12,
+            ),
+            cartao(
+                ft.Column(
+                    [
+                        ft.Text(frase, size=15, font_family=FONTE_SEMI, color=COR_DESPESA if negativo else None),
+                        grafico_saldo([("Previsão", previstos, ft.Colors.PRIMARY, False)]),
+                        ft.Row(
+                            [Oculto(ajustes, "Ajustar a previsão"), ComoFunciona(explicacao, "Como é calculada?")],
+                            spacing=8,
+                            wrap=True,
+                            vertical_alignment=ft.CrossAxisAlignment.START,
+                        ),
+                    ],
+                    spacing=12,
+                )
+            ),
+            cartao(ft.Column([subtitulo("Mês a mês"), self.lista_meses(previstos)], spacing=4)),
         ]
-        self.grafico.content = fc.LineChart(
-            data_series=series,
-            min_y=minimo - folga,
-            max_y=maximo + folga,
-            left_axis=fc.ChartAxis(show_labels=False, label_size=0),
-            bottom_axis=fc.ChartAxis(labels=rotulos, label_size=26),
-            horizontal_grid_lines=fc.ChartGridLines(color=ft.Colors.OUTLINE_VARIANT, width=1, dash_pattern=[3, 3]),
-            vertical_grid_lines=None,
-            baseline_y=0,
-            tooltip=tooltip_linhas(),
-            interactive=True,
-            expand=True,
-        )
 
-        def item(cor, texto):
-            return ft.Row([ft.Container(width=14, height=4, bgcolor=cor, border_radius=2), ft.Text(texto, size=12)], spacing=6)
-
-        self.legenda.controls = [item(ft.Colors.PRIMARY, "Previsão atual")]
-        if simulado:
-            self.legenda.controls.append(item(ft.Colors.SECONDARY, "Com as simulações"))
-
-    def preencher_tabela(self, normal, simulado) -> None:
-        cabecalho = ft.Row(
-            [
-                ft.Text("Mês", width=90, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text("Entra", expand=True, size=12, color=ft.Colors.ON_SURFACE_VARIANT, text_align=ft.TextAlign.RIGHT),
-                ft.Text("Sai", expand=True, size=12, color=ft.Colors.ON_SURFACE_VARIANT, text_align=ft.TextAlign.RIGHT),
-                ft.Text("Saldo no fim", expand=True, size=12, color=ft.Colors.ON_SURFACE_VARIANT, text_align=ft.TextAlign.RIGHT),
-            ]
-            + (
-                [ft.Text("Simulado", expand=True, size=12, color=ft.Colors.ON_SURFACE_VARIANT, text_align=ft.TextAlign.RIGHT)]
-                if simulado
-                else []
-            )
-        )
-        linhas = [cabecalho, ft.Divider(height=1)]
-        for i, m in enumerate(normal):
-            detalhes = "\n".join(f"{k}: {formatar(v)}" for k, v in m.partes.items() if v)
-            celulas = [
-                ft.Text(("Este mês" if i == 0 else m.nome), width=90, font_family=FONTE_SEMI),
-                ft.Text(formatar(m.entradas), expand=True, color=COR_RECEITA, text_align=ft.TextAlign.RIGHT),
-                ft.Text(formatar(m.saidas), expand=True, color=COR_DESPESA, text_align=ft.TextAlign.RIGHT),
-                ft.Text(
-                    formatar(m.saldo),
-                    expand=True,
-                    font_family=FONTE_BOLD,
-                    color=COR_DESPESA if m.saldo < 0 else None,
-                    text_align=ft.TextAlign.RIGHT,
-                ),
-            ]
-            if simulado:
-                s = simulado[i]
-                celulas.append(
-                    ft.Text(
-                        formatar(s.saldo),
-                        expand=True,
-                        font_family=FONTE_BOLD,
-                        color=COR_DESPESA if s.saldo < 0 else ft.Colors.SECONDARY,
-                        text_align=ft.TextAlign.RIGHT,
+    def lista_meses(self, previstos) -> ft.Column:
+        def detalhe(m, indice):
+            linhas = []
+            for nome, valor in m.partes.items():
+                if not valor:
+                    continue
+                entrada = nome in ENTRADAS
+                linhas.append(
+                    ft.Row(
+                        [
+                            ft.Text(nome, expand=True, color=ft.Colors.ON_SURFACE_VARIANT),
+                            ft.Text(formatar(valor if entrada else -valor, sinal=True), color=COR_RECEITA if entrada else COR_DESPESA),
+                        ]
                     )
                 )
-            linhas.append(ft.Container(ft.Row(celulas), padding=ft.Padding.symmetric(vertical=8), tooltip=detalhes))
-        self.tabela.controls = linhas
+            return ft.Container(ft.Column(linhas, spacing=6), padding=ft.Padding.only(left=16, right=16, bottom=12))
 
-    def remover(self, ajuste: Ajuste):
-        def acao(_):
-            self.ajustes.remove(ajuste)
-            self.atualizar()
+        itens = []
+        for i, m in enumerate(previstos):
+            itens.append(
+                ft.ExpansionTile(
+                    title=ft.Text("Este mês" if i == 0 else f"{MESES[m.mes - 1]} {m.ano}", font_family=FONTE_SEMI),
+                    subtitle=ft.Text(f"entra {formatar(m.entradas)}, sai {formatar(m.saidas)}", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                    trailing=ft.Text(formatar(m.saldo), size=15, font_family=FONTE_BOLD, color=COR_DESPESA if m.saldo < 0 else None),
+                    controls=[detalhe(m, i)],
+                    shape=ft.RoundedRectangleBorder(radius=12),
+                    collapsed_shape=ft.RoundedRectangleBorder(radius=12),
+                    tile_padding=ft.Padding.symmetric(horizontal=8),
+                )
+            )
+        return ft.Column(itens, spacing=0)
 
-        return acao
+    def tela_simular(self) -> list[ft.Control]:
+        lista = cenarios(self.con)
+        meses = max(6, max((a.mes + a.parcelas for c in lista for a in c.ajustes), default=0))
+        meses = min(meses, 24)
+        normal = projetar(self.con, meses, **self.opcoes())
+        visiveis = [c for c in lista if c.id in self.mostrar_cenarios][:3]
+        series = [("Sem mudanças", normal, ft.Colors.PRIMARY, False)]
+        finais = []
+        for cor, c in zip(CORES_CENARIO, visiveis):
+            simulado = projetar(self.con, meses, c.ajustes, **self.opcoes())
+            series.append((c.nome, simulado, cor, True))
+            finais.append((cor, c.nome, simulado[-1].saldo - normal[-1].saldo))
+        fim = normal[-1]
+        resumo = [
+            ft.Text(
+                f"Em {MESES[fim.mes - 1].lower()} de {fim.ano}: {formatar(fim.saldo)} sem mudanças"
+                + "".join(f", {nome} {formatar(dif, sinal=True)}" for _, nome, dif in finais),
+                size=13,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+            )
+        ]
 
-    def limpar(self, _):
-        self.ajustes.clear()
+        compra = cartao(
+            ft.Column(
+                [
+                    subtitulo("Posso comprar?"),
+                    ft.Text("Diga o valor e em quantas vezes. O Oinc confere se o dinheiro aguenta.", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ft.Row([self.compra_valor, self.compra_parcelas, ft.FilledButton("Ver", on_click=self.calcular_compra)], spacing=10),
+                    self.compra_resposta,
+                ],
+                spacing=12,
+            ),
+            col={"md": 5},
+        )
+
+        def linha_cenario(c: Cenario) -> ft.Control:
+            marcado = c.id in self.mostrar_cenarios
+            return ft.Container(
+                ft.Column(
+                    [
+                        ft.Row(
+                            [
+                                ft.Checkbox(value=marcado, on_change=lambda e, c=c: self.marcar_cenario(c, e.control.value)),
+                                ft.Text(c.nome, font_family=FONTE_SEMI, expand=True),
+                                ft.PopupMenuButton(
+                                    items=[
+                                        ft.PopupMenuItem(content="Adicionar mudança", icon=ft.Icons.ADD, on_click=lambda _, c=c: self.novo_ajuste(c)),
+                                        ft.PopupMenuItem(content="Excluir cenário", icon=ft.Icons.DELETE, on_click=lambda _, c=c: self.excluir_cenario(c)),
+                                    ]
+                                ),
+                            ],
+                            spacing=4,
+                        ),
+                        ft.Row(
+                            [
+                                ft.Chip(
+                                    label=ft.Text(a.texto(self.nome_categoria(a.categoria_id)), size=12),
+                                    on_delete=lambda _, c=c, a=a: self.remover_ajuste(c, a),
+                                )
+                                for a in c.ajustes
+                            ]
+                            or [ft.Text("Sem mudanças ainda. Use o menu para adicionar.", size=12, color=ft.Colors.ON_SURFACE_VARIANT)],
+                            wrap=True,
+                            spacing=6,
+                            run_spacing=6,
+                        ),
+                    ],
+                    spacing=4,
+                ),
+                padding=ft.Padding.symmetric(vertical=6),
+                border=ft.Border(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+            )
+
+        lista_cenarios = cartao(
+            ft.Column(
+                [
+                    ft.Row(
+                        [subtitulo("Cenários"), ft.OutlinedButton("Novo cenário", icon=ft.Icons.ADD, on_click=lambda _: self.novo_cenario())],
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    ),
+                    ft.Column([linha_cenario(c) for c in lista], spacing=0)
+                    if lista
+                    else ft.Text("Crie um cenário, como \"Notebook novo\", e teste mudanças sem mexer nos seus dados.", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ComoFunciona(
+                        "Um cenário junta mudanças que você quer testar: uma compra, cortar um gasto, um aumento. "
+                        "Marque até três para comparar no gráfico com a previsão sem mudanças."
+                    ),
+                ],
+                spacing=8,
+            ),
+            col={"md": 7},
+        )
+        return [
+            ft.ResponsiveRow([compra, lista_cenarios], spacing=12, run_spacing=12, vertical_alignment=ft.CrossAxisAlignment.START),
+            cartao(
+                ft.Column(
+                    [subtitulo("Comparando"), grafico_saldo(series), legenda([(s[2], s[0]) for s in series]), *resumo],
+                    spacing=10,
+                )
+            ),
+        ]
+
+    def calcular_compra(self, _):
+        try:
+            valor = para_centavos(self.compra_valor.value or "")
+            parcelas = max(int(self.compra_parcelas.value or 1), 1)
+        except ValueError:
+            self.compra_valor.error = "Valor inválido"
+            self._page.update()
+            return
+        self.compra_valor.error = None
+        resposta = posso_comprar(self.con, valor, parcelas, **self.opcoes())
+        if resposta.agora_ok:
+            icone, cor = ft.Icons.CHECK_CIRCLE_ROUNDED, COR_RECEITA
+            texto = f"Dá para comprar. O menor saldo fica em {formatar(resposta.menor_saldo)}, em {resposta.mes_menor}."
+        elif resposta.melhor_inicio:
+            icone, cor = ft.Icons.SCHEDULE_ROUNDED, ft.Colors.TERTIARY
+            texto = f"Agora aperta: o saldo fica negativo em {resposta.mes_menor}. Começando em {nome_mes_futuro(resposta.melhor_inicio)} dá."
+        else:
+            icone, cor = ft.Icons.ERROR_ROUNDED, COR_DESPESA
+            texto = f"Não cabe nos próximos meses: o saldo chega a {formatar(resposta.menor_saldo)} em {resposta.mes_menor}."
+        self.compra_resposta.content = ft.Row([ft.Icon(icone, color=cor), ft.Text(texto, expand=True, font_family=FONTE_SEMI)], spacing=10)
+        self.compra_resposta.visible = True
+        self._page.update()
+
+    def marcar_cenario(self, cenario: Cenario, marcado: bool) -> None:
+        if marcado:
+            self.mostrar_cenarios.add(cenario.id)
+        else:
+            self.mostrar_cenarios.discard(cenario.id)
         self.atualizar()
 
-    def novo_ajuste(self) -> None:
+    def novo_cenario(self) -> None:
+        nome = ft.TextField(label="Nome do cenário", hint_text="Ex.: Notebook novo", autofocus=True)
+
+        def criar(_):
+            try:
+                cenario = salvar_cenario(self.con, Cenario(nome.value or ""))
+            except ErroValidacao as erro:
+                nome.error = str(erro)
+                dialogo.update()
+                return
+            self.mostrar_cenarios.add(cenario.id)
+            self._page.pop_dialog()
+            self.novo_ajuste(cenario)
+
+        nome.on_submit = criar
+        dialogo = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Novo cenário"),
+            content=ft.Container(nome, width=400),
+            actions=[ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()), ft.FilledButton("Criar", on_click=criar)],
+        )
+        self._page.show_dialog(dialogo)
+
+    def excluir_cenario(self, cenario: Cenario) -> None:
+        def executar():
+            excluir_plano(self.con, cenario.id)
+            self.mostrar_cenarios.discard(cenario.id)
+            self.atualizar()
+
+        confirmar(self._page, "Excluir cenário", f"Deseja excluir o cenário {cenario.nome}?", executar)
+
+    def remover_ajuste(self, cenario: Cenario, ajuste: Ajuste) -> None:
+        cenario.ajustes = [a for a in cenario.ajustes if a is not ajuste]
+        salvar_cenario(self.con, cenario)
+        self.atualizar()
+
+    def novo_ajuste(self, cenario: Cenario) -> None:
         categorias = [c for c in RepositorioCategorias(self.con).listar_por_tipo("despesa") if c.pai_id is None]
         base = base_mensal(self.con)
         tipo = ft.Dropdown(
             label="O que você quer testar?",
             options=[ft.DropdownOption(key=k, text=v) for k, v in TIPOS_AJUSTE.items()],
-            value="corte",
+            value="parcelado",
             expand=True,
         )
         categoria = ft.Dropdown(
@@ -438,10 +517,7 @@ class TelaPlanejamento(ft.Column):
         mes = ft.Dropdown(
             label="A partir de",
             options=[
-                ft.DropdownOption(
-                    key=str(i),
-                    text=f"{MESES[somar_meses(hoje.year, hoje.month, i)[1] - 1]} de {somar_meses(hoje.year, hoje.month, i)[0]}",
-                )
+                ft.DropdownOption(key=str(i), text=f"{MESES[somar_meses(hoje.year, hoje.month, i)[1] - 1]} de {somar_meses(hoje.year, hoje.month, i)[0]}")
                 for i in range(1, 13)
             ],
             value="1",
@@ -463,9 +539,9 @@ class TelaPlanejamento(ft.Column):
             media = base.por_categoria.get(categoria.value, 0)
             corte = media * int(percentual.value) // 100
             info.value = (
-                f"Você gasta em média {formatar(media)} por mês nessa categoria. Cortando {int(percentual.value)}%, sobram {formatar(corte)} por mês."
+                f"Você gasta em média {formatar(media)} por mês nessa categoria. Cortando {int(percentual.value)}%, sobram {formatar(corte)}."
                 if media
-                else "Ainda não há média de gastos nessa categoria nos últimos meses."
+                else "Ainda não há média de gastos nessa categoria."
             )
             if dialogo.open:
                 dialogo.update()
@@ -485,62 +561,236 @@ class TelaPlanejamento(ft.Column):
                     centavos = para_centavos(texto.lstrip("-"))
                     if t == "renda" and negativo:
                         centavos = -centavos
-                    ajuste = Ajuste(
-                        t,
-                        centavos,
-                        mes=int(mes.value),
-                        parcelas=int(parcelas.value or 1),
-                        descricao=descricao.value.strip(),
-                    )
+                    ajuste = Ajuste(t, centavos, mes=int(mes.value), parcelas=int(parcelas.value or 1), descricao=descricao.value.strip())
             except ValueError:
                 valor.error = "Valor inválido"
                 dialogo.update()
                 return
-            self.ajustes.append(ajuste)
+            cenario.ajustes.append(ajuste)
+            salvar_cenario(self.con, cenario)
             self._page.pop_dialog()
             self.atualizar()
 
         dialogo = ft.AlertDialog(
             modal=True,
-            title=ft.Text("Nova simulação"),
+            title=ft.Text(f"Mudança em {cenario.nome}"),
             content=ft.Container(
                 ft.Column([ft.Row([tipo]), linha_categoria, linha_valor, linha_descricao, linha_mes], tight=True, spacing=14),
                 width=480,
             ),
-            actions=[
-                ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()),
-                ft.FilledButton("Simular", on_click=adicionar),
-            ],
+            actions=[ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()), ft.FilledButton("Adicionar", on_click=adicionar)],
         )
         mostrar()
         self._page.show_dialog(dialogo)
 
-    def preencher_fixas(self) -> None:
+    def tela_metas(self) -> list[ft.Control]:
+        lista = metas(self.con)
+        horizonte = max([6] + [meses_ate(m.ano, m.mes) for m in lista])
+        previstos = projetar(self.con, min(horizonte, 60), **self.opcoes())
+
+        def cartao_meta(meta: Meta) -> ft.Container:
+            s = avaliar_meta(meta, previstos)
+            prazo = f"até {MESES[meta.mes - 1].lower()} de {meta.ano}"
+            if s.chega:
+                status, cor = f"Pela previsão você chega lá com {formatar(s.previsto)}.", COR_RECEITA
+            elif s.previsto is None:
+                status, cor = "Prazo longe demais para prever.", ft.Colors.ON_SURFACE_VARIANT
+            else:
+                status, cor = f"Faltam {formatar(s.falta)}. Guarde {formatar(s.por_mes)} a mais por mês.", COR_DESPESA
+            return cartao(
+                ft.Column(
+                    [
+                        ft.Row(
+                            [
+                                ft.Icon(ft.Icons.FLAG_ROUNDED, color=ft.Colors.PRIMARY),
+                                ft.Column(
+                                    [ft.Text(meta.nome, size=16, font_family=FONTE_BOLD), ft.Text(f"{formatar(meta.valor)} {prazo}", size=13, color=ft.Colors.ON_SURFACE_VARIANT)],
+                                    spacing=0,
+                                    expand=True,
+                                ),
+                                ft.PopupMenuButton(
+                                    items=[
+                                        ft.PopupMenuItem(content="Editar", icon=ft.Icons.EDIT, on_click=lambda _, m=meta: self.formulario_meta(m)),
+                                        ft.PopupMenuItem(content="Excluir", icon=ft.Icons.DELETE, on_click=lambda _, m=meta: self.excluir_meta(m)),
+                                    ]
+                                ),
+                            ],
+                            spacing=12,
+                        ),
+                        ft.ProgressBar(value=s.progresso, bar_height=10, border_radius=6, color=cor, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST),
+                        ft.Text(f"Hoje você tem {formatar(s.hoje)}. {status}", size=13, color=cor if not s.chega else None),
+                    ],
+                    spacing=10,
+                ),
+                col={"md": 6},
+            )
+
+        return [
+            ft.Row(
+                [
+                    ft.Text("Quanto você quer ter, e até quando.", color=ft.Colors.ON_SURFACE_VARIANT),
+                    ft.FilledButton("Nova meta", icon=ft.Icons.ADD, on_click=lambda _: self.formulario_meta()),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
+            ft.ResponsiveRow([cartao_meta(m) for m in lista], spacing=12, run_spacing=12)
+            if lista
+            else cartao(vazio("Nenhuma meta ainda", "Ex.: ter R$ 5.000 até julho. O Oinc mostra se a previsão chega lá e quanto guardar por mês.")),
+        ]
+
+    def formulario_meta(self, meta: Meta | None = None) -> None:
+        nome = ft.TextField(label="Nome", hint_text="Ex.: Reserva", value=meta.nome if meta else "", autofocus=True)
+        valor = ft.TextField(label="Quanto quer ter", prefix=ft.Text("R$ "), value=formatar(meta.valor).removeprefix("R$ ") if meta else "")
+        quando = ft.Dropdown(
+            label="Até quando",
+            options=opcoes_meses(36, 0),
+            value=f"{meta.ano:04d}-{meta.mes:02d}" if meta else opcoes_meses(1, 6)[0].key,
+        )
+
+        def salvar(_):
+            try:
+                ano, mes = map(int, quando.value.split("-"))
+                salvar_meta(self.con, Meta(nome.value or "", para_centavos(valor.value or ""), ano, mes, meta.id if meta else None))
+            except ValueError as erro:
+                avisar(self._page, str(erro) if isinstance(erro, ErroValidacao) else "Confira o valor.", erro=True)
+                return
+            self._page.pop_dialog()
+            self.atualizar()
+
+        self._page.show_dialog(
+            ft.AlertDialog(
+                modal=True,
+                title=ft.Text("Editar meta" if meta else "Nova meta"),
+                content=ft.Container(ft.Column([nome, valor, quando], tight=True, spacing=14), width=400),
+                actions=[ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()), ft.FilledButton("Salvar", on_click=salvar)],
+            )
+        )
+
+    def excluir_meta(self, meta: Meta) -> None:
+        def executar():
+            excluir_plano(self.con, meta.id)
+            self.atualizar()
+
+        confirmar(self._page, "Excluir meta", f"Deseja excluir a meta {meta.nome}?", executar)
+
+    def tela_orcamento(self) -> list[ft.Control]:
+        hoje = date.today()
+        itens = orcamento_mes(self.con, hoje.year, hoje.month)
+        com_limite = [i for i in itens if i.limite]
+        sem_limite = [i for i in itens if not i.limite]
+
+        def barra(i) -> ft.Container:
+            parte = i.parte
+            cor = COR_RECEITA if parte < 0.8 else (ft.Colors.TERTIARY if parte <= 1 else COR_DESPESA)
+            aviso = "passou do limite" if parte > 1 else ("quase no limite" if parte >= 0.8 else f"sobram {formatar(i.limite - i.gasto)}")
+            return ft.Container(
+                ft.Column(
+                    [
+                        ft.Row(
+                            [
+                                bolinha(i.icone, i.cor, 34),
+                                ft.Text(i.nome, font_family=FONTE_SEMI, expand=True),
+                                ft.Text(f"{formatar(i.gasto)} de {formatar(i.limite)}", font_family=FONTE_BOLD),
+                                ft.IconButton(ft.Icons.EDIT_OUTLINED, icon_size=18, tooltip="Mudar limite", on_click=lambda _, i=i: self.formulario_limite(i)),
+                            ],
+                            spacing=10,
+                        ),
+                        ft.ProgressBar(value=min(parte, 1), bar_height=8, border_radius=6, color=cor, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST),
+                        ft.Text(aviso, size=12, color=cor if parte >= 0.8 else ft.Colors.ON_SURFACE_VARIANT),
+                    ],
+                    spacing=6,
+                ),
+                padding=ft.Padding.symmetric(vertical=8),
+            )
+
+        def sugestao(i) -> ft.Control:
+            return ft.Row(
+                [
+                    bolinha(i.icone, i.cor, 30),
+                    ft.Text(i.nome, expand=True),
+                    ft.Text(f"média {formatar(i.media)}" if i.media else f"{formatar(i.gasto)} este mês", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ft.TextButton("Definir limite", on_click=lambda _, i=i: self.formulario_limite(i)),
+                ],
+                spacing=10,
+            )
+
+        total_limite = sum(i.limite for i in com_limite)
+        total_gasto = sum(i.gasto for i in com_limite)
+        return [
+            cartao(
+                ft.Column(
+                    [
+                        ft.Row(
+                            [subtitulo(f"Limites de {MESES[hoje.month - 1].lower()}"), ft.Text(f"{formatar(total_gasto)} de {formatar(total_limite)}", font_family=FONTE_BOLD)]
+                            if com_limite
+                            else [subtitulo(f"Limites de {MESES[hoje.month - 1].lower()}")],
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        ),
+                        ft.Column([barra(i) for i in com_limite], spacing=0)
+                        if com_limite
+                        else ft.Text("Defina quanto quer gastar por mês em cada categoria e acompanhe aqui.", color=ft.Colors.ON_SURFACE_VARIANT),
+                    ],
+                    spacing=6,
+                )
+            ),
+            cartao(
+                ft.Column([subtitulo("Sem limite"), ft.Column([sugestao(i) for i in sem_limite], spacing=4)], spacing=8),
+                visible=bool(sem_limite),
+            ),
+        ]
+
+    def formulario_limite(self, item) -> None:
+        repo = RepositorioCategorias(self.con)
+        categoria = repo.obter(item.categoria_id)
+        sugerido = item.limite or item.media or item.gasto
+        campo = ft.TextField(
+            label="Limite por mês",
+            prefix=ft.Text("R$ "),
+            value=formatar(sugerido).removeprefix("R$ ") if sugerido else "",
+            helper_text=f"Sua média é {formatar(item.media)}" if item.media else None,
+            autofocus=True,
+        )
+
+        def salvar(limite):
+            categoria.limite = limite
+            repo.salvar(categoria)
+            self._page.pop_dialog()
+            self.atualizar()
+
+        def confirmar_valor(_):
+            try:
+                salvar(para_centavos(campo.value or ""))
+            except ValueError:
+                campo.error = "Valor inválido"
+                campo.update()
+
+        campo.on_submit = confirmar_valor
+        acoes = [ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog())]
+        if item.limite:
+            acoes.insert(0, ft.TextButton("Tirar limite", on_click=lambda _: salvar(None)))
+        acoes.append(ft.FilledButton("Salvar", on_click=confirmar_valor))
+        self._page.show_dialog(
+            ft.AlertDialog(modal=True, title=ft.Text(f"Limite de {item.nome}"), content=ft.Container(campo, width=360), actions=acoes)
+        )
+
+    def tela_fixas(self) -> list[ft.Control]:
         fixas = self.fixas_repo.listar()
         ativas = [f for f in fixas if f.ativa]
-        self.total_fixas.value = (
-            f"{len(ativas)} conta(s) ativa(s), {formatar(sum(f.valor for f in ativas))} por mês. "
-            "Elas aparecem no Início para você marcar quando pagar."
-            if fixas
-            else "Cadastre o que se repete todo mês: aluguel, faculdade, internet, assinaturas."
-        )
+        hoje = date.today()
         categorias = {c.id: c for c in RepositorioCategorias(self.con).listar()}
 
         def linha(f: ContaFixa):
             categoria = categorias.get(f.categoria_id)
-            hoje = date.today()
-            numero = f.parcela(hoje.year, hoje.month)
+            numero_parcela = f.parcela(hoje.year, hoje.month)
             detalhe = [
-                "Sem dia certo" if f.dia_flexivel else f"Dia {f.dia}",
-                f"Parcela {numero} de {f.parcela_total}" if numero else "",
-                "Valor varia" if f.valor_variavel else "",
-                categoria.nome if categoria else "",
-                METODOS.get(f.metodo or "", ""),
+                "sem dia certo" if f.dia_flexivel else f"dia {f.dia}",
+                f"parcela {numero_parcela} de {f.parcela_total}" if numero_parcela and numero_parcela <= f.parcela_total else "",
+                "terminou" if numero_parcela and numero_parcela > f.parcela_total else "",
+                "pausada" if not f.ativa else "",
             ]
-            if numero and numero > f.parcela_total:
-                detalhe.append("Terminou")
-            if not f.ativa:
-                detalhe.append("Pausada")
+            if f.reajuste_valor and f.reajuste_inicio and not f.reajustada(hoje.year, hoje.month):
+                ano, mes = map(int, f.reajuste_inicio.split("-"))
+                detalhe.append(f"vai para {formatar(f.reajuste_valor)} em {MESES[mes - 1][:3].lower()}/{str(ano)[2:]}")
             return ft.Container(
                 ft.Row(
                     [
@@ -556,22 +806,35 @@ class TelaPlanejamento(ft.Column):
                         ft.Text(formatar(self.fixas_repo.valor_estimado(f)), font_family=FONTE_BOLD),
                         ft.PopupMenuButton(
                             items=[
-                                ft.PopupMenuItem(content="Editar", icon=ft.Icons.EDIT, on_click=lambda _: self.formulario_fixa(f)),
+                                ft.PopupMenuItem(content="Editar", icon=ft.Icons.EDIT, on_click=lambda _, f=f: self.formulario_fixa(f)),
                                 ft.PopupMenuItem(
                                     content="Retomar" if not f.ativa else "Pausar",
                                     icon=ft.Icons.PLAY_ARROW_ROUNDED if not f.ativa else ft.Icons.PAUSE_ROUNDED,
-                                    on_click=lambda _: self.alternar(f),
+                                    on_click=lambda _, f=f: self.alternar(f),
                                 ),
-                                ft.PopupMenuItem(content="Excluir", icon=ft.Icons.DELETE, on_click=lambda _: self.excluir_fixa(f)),
+                                ft.PopupMenuItem(content="Excluir", icon=ft.Icons.DELETE, on_click=lambda _, f=f: self.excluir_fixa(f)),
                             ]
                         ),
                     ],
                     spacing=12,
                 ),
-                padding=ft.Padding.symmetric(vertical=4),
+                padding=ft.Padding.symmetric(vertical=6),
             )
 
-        self.lista_fixas.controls = [linha(f) for f in fixas] or [vazio("Nenhuma conta fixa ainda")]
+        return [
+            ft.Row(
+                [
+                    ft.Text(f"{len(ativas)} ativas, {formatar(sum(self.fixas_repo.valor_estimado(f) for f in ativas))} por mês", color=ft.Colors.ON_SURFACE_VARIANT),
+                    ft.FilledButton("Nova conta fixa", icon=ft.Icons.ADD, on_click=lambda _: self.formulario_fixa()),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
+            cartao(
+                ft.Column([linha(f) for f in fixas], spacing=0)
+                if fixas
+                else vazio("Nenhuma conta fixa ainda", "Aluguel, faculdade, internet, assinaturas: o que se repete todo mês.")
+            ),
+        ]
 
     def alternar(self, fixa: ContaFixa) -> None:
         fixa.ativa = 0 if fixa.ativa else 1
@@ -583,12 +846,7 @@ class TelaPlanejamento(ft.Column):
             self.fixas_repo.excluir(fixa.id)
             self.atualizar()
 
-        confirmar(
-            self._page,
-            "Excluir conta fixa",
-            f"Deseja excluir {fixa.descricao}? Os pagamentos já registrados continuam nos lançamentos.",
-            executar,
-        )
+        confirmar(self._page, "Excluir conta fixa", f"Deseja excluir {fixa.descricao}? Os pagamentos já registrados continuam nos lançamentos.", executar)
 
     def formulario_fixa(self, fixa: ContaFixa | None = None) -> None:
         contas = RepositorioContas(self.con).listar()
@@ -616,23 +874,35 @@ class TelaPlanejamento(ft.Column):
             expand=True,
         )
         linha_parcelas = ft.Row([atual, total], visible=parcelado.value)
+        reajuste = ft.Checkbox(label="Vai mudar de valor", value=bool(fixa and fixa.reajuste_valor))
+        novo_valor = ft.TextField(
+            label="Novo valor",
+            prefix=ft.Text("R$ "),
+            value=formatar(fixa.reajuste_valor).removeprefix("R$ ") if fixa and fixa.reajuste_valor else "",
+            expand=True,
+        )
+        opcoes_reajuste = opcoes_meses(24, 0)
+        a_partir = ft.Dropdown(
+            label="A partir de",
+            options=opcoes_reajuste,
+            value=(fixa.reajuste_inicio if fixa and fixa.reajuste_inicio else opcoes_reajuste[1].key),
+            expand=True,
+        )
+        linha_reajuste = ft.Row([novo_valor, a_partir], visible=reajuste.value)
 
-        def mudar_parcelado(_):
+        def mudar(_):
             linha_parcelas.visible = parcelado.value
+            linha_reajuste.visible = reajuste.value
             dialogo.update()
 
-        parcelado.on_change = mudar_parcelado
+        parcelado.on_change = mudar
+        reajuste.on_change = mudar
         opcoes = []
         for pai, filhas in arvore:
             opcoes.append(ft.DropdownOption(key=pai.id, text=pai.nome))
             opcoes += [ft.DropdownOption(key=f.id, text=f"{pai.nome} / {f.nome}") for f in filhas]
         categoria = ft.Dropdown(label="Categoria", options=opcoes, value=fixa.categoria_id if fixa else None, enable_filter=True, editable=True, expand=True)
-        conta = ft.Dropdown(
-            label="Conta",
-            options=[ft.DropdownOption(key=c.id, text=c.nome) for c in contas],
-            value=fixa.conta_id if fixa else contas[0].id,
-            expand=True,
-        )
+        conta = ft.Dropdown(label="Conta", options=[ft.DropdownOption(key=c.id, text=c.nome) for c in contas], value=fixa.conta_id if fixa else contas[0].id, expand=True)
         metodo = ft.Dropdown(
             label="Pagamento",
             options=[ft.DropdownOption(key=SEM_METODO, text="Não informar")] + [ft.DropdownOption(key=k, text=v) for k, v in METODOS.items()],
@@ -650,17 +920,26 @@ class TelaPlanejamento(ft.Column):
             parcela_total = inicio = None
             if parcelado.value:
                 try:
-                    numero, parcela_total = int(atual.value), int(total.value)
+                    numero_atual, parcela_total = int(atual.value), int(total.value)
                 except ValueError:
                     total.error = "Informe as parcelas"
                     dialogo.update()
                     return
-                inicio_ano, inicio_mes = somar_meses(hoje.year, hoje.month, -(numero - 1))
+                inicio_ano, inicio_mes = somar_meses(hoje.year, hoje.month, -(numero_atual - 1))
                 inicio = f"{inicio_ano:04d}-{inicio_mes:02d}"
+            reajuste_valor = reajuste_inicio = None
+            if reajuste.value:
+                try:
+                    reajuste_valor = para_centavos(novo_valor.value or "")
+                except ValueError:
+                    novo_valor.error = "Valor inválido"
+                    dialogo.update()
+                    return
+                reajuste_inicio = a_partir.value
             nova = ContaFixa(
                 descricao=descricao.value,
                 valor=centavos,
-                dia=int(dia.value or 1) if not sem_dia.value else int(dia.value or 1),
+                dia=int(dia.value or 1),
                 categoria_id=categoria.value,
                 conta_id=conta.value,
                 metodo=None if metodo.value == SEM_METODO else metodo.value,
@@ -669,6 +948,8 @@ class TelaPlanejamento(ft.Column):
                 inicio=inicio,
                 dia_flexivel=1 if sem_dia.value else 0,
                 valor_variavel=1 if variavel.value else 0,
+                reajuste_valor=reajuste_valor,
+                reajuste_inicio=reajuste_inicio,
             )
             if fixa:
                 nova.id = fixa.id
@@ -691,17 +972,17 @@ class TelaPlanejamento(ft.Column):
                         ft.Row([sem_dia, variavel], wrap=True),
                         parcelado,
                         linha_parcelas,
+                        reajuste,
+                        linha_reajuste,
                         ft.Row([categoria]),
                         ft.Row([conta, metodo]),
                     ],
                     tight=True,
                     spacing=14,
+                    scroll=ft.ScrollMode.AUTO,
                 ),
                 width=480,
             ),
-            actions=[
-                ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()),
-                ft.FilledButton("Salvar", on_click=salvar),
-            ],
+            actions=[ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()), ft.FilledButton("Salvar", on_click=salvar)],
         )
         self._page.show_dialog(dialogo)
