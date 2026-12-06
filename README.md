@@ -20,7 +20,7 @@ Os dados ficam num banco SQLite no próprio computador. Não tem login, servidor
   - histórico de todos os meses
 - **Cartões:** fatura por fatura, com situação (aberta, fechada, paga, atrasada), compras e parcelas, gastos por categoria, limite usado e pagamento da fatura sem contar o gasto duas vezes
 - **Importar extrato:** lê o PDF do extrato do Nubank e do Mercado Pago e o PDF da fatura do cartão Nubank, reconhece transferências entre as suas contas, caixinhas e contas fixas, e não duplica se importar de novo
-- **Cofrinhos:** metas com prazo, quanto guardar por mês, o dinheiro guardado separado do saldo e atualização do saldo com o rendimento
+- **Cofrinhos:** metas com prazo, quanto guardar por mês, atualização do saldo com o rendimento, zerar quando quiser e escolher se o cofrinho conta no saldo atual
 - **Tela inicial:**
   - saldo e evolução no mês
   - porquinho que reage ao mês

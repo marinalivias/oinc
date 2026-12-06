@@ -48,8 +48,8 @@ async def importar_extratos(page: ft.Page, con: sqlite3.Connection, ao_terminar)
         page.services.append(seletor)
         page.update()
     arquivos = await seletor.pick_files(
-        dialog_title="Escolha extratos e faturas (PDF do Nubank ou do Mercado Pago)",
-        allowed_extensions=["pdf"],
+        dialog_title="Escolha extratos e faturas (PDF ou CSV do Nubank, PDF do Mercado Pago)",
+        allowed_extensions=["pdf", "csv"],
         allow_multiple=True,
     )
     if not arquivos:

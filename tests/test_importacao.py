@@ -197,3 +197,18 @@ def test_importa_fatura_com_parcela_futura(con):
     assert iof.categoria_id == servico.categoria_id
     novamente = importador.preparar(ler_fatura_nubank(FATURA))
     assert {i.acao for i in novamente} <= {"duplicado", "atualizar"}
+
+
+def test_le_nubank_csv():
+    from oinc.importacao.leitores import ler_nubank_csv
+
+    texto = (
+        "Data,Valor,Identificador,Descrição\n"
+        "01/03/2026,-22.90,aaa-1,Compra no débito - Servico de Video\n"
+        "02/03/2026,72.00,aaa-2,Transferência Recebida - Fulano de Tal - •••.000.000-•• - BANCO (0001) Agência: 1\n"
+    )
+    transacoes = ler_nubank_csv(texto)
+    assert [(t.data.day, t.descricao, t.detalhe, t.valor, t.origem_id) for t in transacoes] == [
+        (1, "Compra no débito", "Servico de Video", -2290, "nucsv|aaa-1"),
+        (2, "Transferência Recebida", "Fulano de Tal", 7200, "nucsv|aaa-2"),
+    ]

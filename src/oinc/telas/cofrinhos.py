@@ -84,10 +84,18 @@ class TelaCofrinhos(ft.Column):
                     ft.Row(
                         [
                             bolinha(c.icone, c.cor, 46),
-                            ft.Text(c.nome, size=16, font_family=FONTE_BOLD, expand=True),
+                            ft.Column(
+                                [
+                                    ft.Text(c.nome, size=16, font_family=FONTE_BOLD),
+                                    ft.Text("Conta no saldo atual", size=11, color=ft.Colors.PRIMARY, visible=bool(c.contar_no_saldo)),
+                                ],
+                                spacing=0,
+                                expand=True,
+                            ),
                             ft.PopupMenuButton(
                                 items=[
                                     ft.PopupMenuItem(content="Editar", icon=ft.Icons.EDIT, on_click=lambda _: self.formulario(c)),
+                                    ft.PopupMenuItem(content="Zerar", icon=ft.Icons.RESTART_ALT_ROUNDED, on_click=lambda _: self.zerar(c)),
                                     ft.PopupMenuItem(content="Excluir", icon=ft.Icons.DELETE, on_click=lambda _: self.excluir(c)),
                                 ]
                             ),
@@ -220,6 +228,57 @@ class TelaCofrinhos(ft.Column):
         )
         self._page.show_dialog(dialogo)
 
+    def zerar(self, c: Cofrinho) -> None:
+        guardado = self.repo.guardado(c.id)
+        if guardado <= 0:
+            avisar(self._page, f"O cofrinho {c.nome} já está zerado.", erro=True, titulo_aviso="Nada para zerar")
+            return
+        contas = [x for x in RepositorioContas(self.con).listar() if x.tipo != "cartao"]
+        escolha = ft.RadioGroup(
+            value="devolver",
+            content=ft.Column(
+                [
+                    ft.Radio(value="devolver", label="Devolver o dinheiro para a conta"),
+                    ft.Radio(value="acerto", label="Só zerar (o dinheiro já não está mais lá)"),
+                ],
+                spacing=4,
+            ),
+        )
+        conta = ft.Dropdown(
+            label="Conta",
+            options=[ft.DropdownOption(key=x.id, text=x.nome) for x in contas],
+            value=self.repo.conta_usual(c.id) or (contas[0].id if contas else None),
+            expand=True,
+            visible=len(contas) > 1,
+        )
+
+        def confirmar(_):
+            valor = self.repo.zerar(c.id, conta.value, date.today().isoformat(), escolha.value == "devolver")
+            self._page.pop_dialog()
+            avisar(self._page, f"{c.nome} zerado: {formatar(valor)}")
+            self.atualizar()
+
+        self._page.show_dialog(
+            ft.AlertDialog(
+                modal=True,
+                icon=ft.Icon(ft.Icons.RESTART_ALT_ROUNDED, color=ft.Colors.PRIMARY, size=36),
+                title=ft.Text(f"Zerar {c.nome}?"),
+                content=ft.Container(
+                    ft.Column(
+                        [
+                            ft.Text(f"Hoje tem {formatar(guardado)} aqui. O cofrinho continua existindo, só o saldo volta a zero."),
+                            escolha,
+                            ft.Row([conta]),
+                        ],
+                        tight=True,
+                        spacing=12,
+                    ),
+                    width=440,
+                ),
+                actions=[ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()), ft.FilledButton("Zerar", on_click=confirmar)],
+            )
+        )
+
     def excluir(self, c: Cofrinho) -> None:
         def executar():
             try:
@@ -254,6 +313,14 @@ class TelaCofrinhos(ft.Column):
             expand=True,
         )
 
+        no_saldo = ft.Switch(label="Contar no saldo atual", value=bool(c.contar_no_saldo) if c else False)
+        explicacao_saldo = ft.Text(
+            "Ligado: o que está aqui soma no Saldo atual do Início, como dinheiro disponível (bom para caixinhas que você usa no dia a dia). "
+            "Desligado: fica separado, como dinheiro guardado.",
+            size=12,
+            color=ft.Colors.ON_SURFACE_VARIANT,
+        )
+
         def salvar(_):
             try:
                 centavos = para_centavos(meta.value)
@@ -271,7 +338,14 @@ class TelaCofrinhos(ft.Column):
                     prazo.error = "Use mm/aaaa"
                     dialogo.update()
                     return
-            novo = Cofrinho(nome=nome.value, meta=centavos, prazo=data_prazo, cor=cor.value, icone=simbolo.value)
+            novo = Cofrinho(
+                nome=nome.value,
+                meta=centavos,
+                prazo=data_prazo,
+                cor=cor.value,
+                icone=simbolo.value,
+                contar_no_saldo=1 if no_saldo.value else 0,
+            )
             if c:
                 novo.id = c.id
             try:
@@ -286,7 +360,7 @@ class TelaCofrinhos(ft.Column):
             modal=True,
             title=ft.Text("Editar cofrinho" if c else "Novo cofrinho"),
             content=ft.Container(
-                ft.Column([ft.Row([nome]), ft.Row([meta, prazo]), ft.Row([simbolo, cor])], tight=True, spacing=14),
+                ft.Column([ft.Row([nome]), ft.Row([meta, prazo]), ft.Row([simbolo, cor]), no_saldo, explicacao_saldo], tight=True, spacing=14),
                 width=460,
             ),
             actions=[

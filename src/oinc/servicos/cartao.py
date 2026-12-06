@@ -134,3 +134,24 @@ def pagar(con: sqlite3.Connection, f: Fatura, conta_id: str, valor: int, data: s
             descricao=f"Pagamento da {f.nome.lower()}",
         )
     )
+
+
+def ajustar_pagamentos_sem_fatura(con: sqlite3.Connection, cartao: Conta) -> int:
+    repo = RepositorioMovimentacoes(con)
+    categoria = con.execute(
+        "SELECT id FROM categoria WHERE nome = 'Fatura do cartão' AND tipo = 'despesa' AND excluido = 0"
+    ).fetchone()
+    convertidos = 0
+    for m in repo.listar():
+        if m.tipo != "transferencia" or m.conta_destino_id != cartao.id:
+            continue
+        ano, mes = somar_meses(*fatura_do_dia(cartao, date.fromisoformat(m.data)), -1)
+        if fatura(con, cartao, ano, mes).compras:
+            continue
+        m.tipo = "despesa"
+        m.conta_destino_id = None
+        m.categoria_id = categoria["id"] if categoria else None
+        m.descricao = "Fatura do cartão (sem detalhes)"
+        repo.salvar(m)
+        convertidos += 1
+    return convertidos

@@ -58,9 +58,24 @@ def contas_cartao(con: sqlite3.Connection) -> set[str]:
     return {l[0] for l in con.execute("SELECT id FROM conta WHERE tipo = 'cartao'").fetchall()}
 
 
+def cofrinhos_no_saldo(con: sqlite3.Connection, ate: str | None = None) -> dict[str, tuple[str, int]]:
+    filtro = "AND m.data < ?" if ate else ""
+    linhas = con.execute(
+        f"""
+        SELECT c.id, c.nome, COALESCE(SUM(m.valor), 0) AS total FROM cofrinho c
+        LEFT JOIN cofrinho_movimento m ON m.cofrinho_id = c.id AND m.excluido = 0 {filtro}
+        WHERE c.excluido = 0 AND c.contar_no_saldo = 1
+        GROUP BY c.id, c.nome
+        """,
+        [ate] if ate else [],
+    ).fetchall()
+    return {l["id"]: (l["nome"], l["total"]) for l in linhas}
+
+
 def saldo_total(con: sqlite3.Connection, ate: str | None = None) -> int:
     cartoes = contas_cartao(con)
-    return sum(v for k, v in saldos_por_conta(con, ate).items() if k not in cartoes)
+    contas = sum(v for k, v in saldos_por_conta(con, ate).items() if k not in cartoes)
+    return contas + sum(v for _, v in cofrinhos_no_saldo(con, ate).values())
 
 
 def resumo_mes(con: sqlite3.Connection, ano: int, mes: int) -> ResumoMes:
@@ -144,7 +159,8 @@ def evolucao_saldo(con: sqlite3.Connection, ano: int, mes: int, ate_dia: int) ->
         l["dia"]: l["total"]
         for l in con.execute(
             "SELECT CAST(substr(data, 9, 2) AS INTEGER) AS dia, SUM(valor) AS total FROM cofrinho_movimento "
-            "WHERE excluido = 0 AND data >= ? AND data < ? GROUP BY dia",
+            "WHERE excluido = 0 AND data >= ? AND data < ? "
+            "AND cofrinho_id NOT IN (SELECT id FROM cofrinho WHERE contar_no_saldo = 1) GROUP BY dia",
             intervalo_mes(ano, mes),
         ).fetchall()
     }

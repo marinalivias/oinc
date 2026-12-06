@@ -82,6 +82,16 @@ class RepositorioCofrinhos(Repositorio[Cofrinho]):
             contas.salvar(conta)
         return diferenca
 
+    def zerar(self, cofrinho_id: str, conta_id: str, data: str, devolver: bool = True) -> int:
+        guardado = self.guardado(cofrinho_id)
+        if guardado == 0:
+            return 0
+        if devolver:
+            self.movimentar(cofrinho_id, conta_id, -guardado, data)
+        else:
+            self.atualizar_saldo(cofrinho_id, 0, conta_id, data, rendimento=False)
+        return guardado
+
     def conta_usual(self, cofrinho_id: str) -> str | None:
         linha = self.con.execute(
             "SELECT conta_id FROM cofrinho_movimento WHERE excluido = 0 AND cofrinho_id = ? ORDER BY data DESC LIMIT 1",

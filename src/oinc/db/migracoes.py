@@ -118,6 +118,9 @@ MIGRACOES = [
     ALTER TABLE movimentacao ADD COLUMN fatura TEXT;
     CREATE INDEX idx_movimentacao_fatura ON movimentacao (conta_id, fatura);
     """,
+    """
+    ALTER TABLE cofrinho ADD COLUMN contar_no_saldo INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

@@ -52,8 +52,23 @@ def identificar(texto: str) -> str | None:
     return None
 
 
+RENDIMENTO_NU = re.compile(r"Rendimento líquido\s+\+([\d.]+,\d{2})")
+PERIODO_NU = re.compile(r"(\d{2}) DE ([A-ZÇ]+) DE (\d{4}) a (\d{2}) DE ([A-ZÇ]+) DE (\d{4})")
+MESES_EXTENSO = {
+    "JANEIRO": 1, "FEVEREIRO": 2, "MARÇO": 3, "ABRIL": 4, "MAIO": 5, "JUNHO": 6,
+    "JULHO": 7, "AGOSTO": 8, "SETEMBRO": 9, "OUTUBRO": 10, "NOVEMBRO": 11, "DEZEMBRO": 12,
+}
+
+
 def ler_nubank(texto: str) -> list[Transacao]:
     transacoes = []
+    rendimento = RENDIMENTO_NU.search(texto)
+    periodo = PERIODO_NU.search(texto)
+    if rendimento and periodo and centavos(rendimento.group(1)) > 0:
+        fim = date(int(periodo.group(6)), MESES_EXTENSO[periodo.group(5)], int(periodo.group(4)))
+        transacoes.append(
+            Transacao("nubank", fim, "Rendimentos", centavos(rendimento.group(1)), f"nubank|rendimento|{fim:%Y-%m}")
+        )
     data_atual = None
     sinal = 1
     contagem: dict[tuple, int] = {}
@@ -129,16 +144,21 @@ def ler_mercadopago(texto: str) -> list[Transacao]:
         else:
             pendentes.append(texto_linha)
         anterior_vazia = False
-    return [
-        Transacao(
-            "mercadopago",
-            a["data"],
-            " ".join(" ".join(a["partes"]).split()),
-            centavos(a["valor"].replace("-", "")) * (-1 if "-" in a["valor"] else 1),
-            f"mp|{a['id']}",
+    vistos: dict[str, int] = {}
+    transacoes = []
+    for a in ancoras:
+        vistos[a["id"]] = vistos.get(a["id"], 0) + 1
+        sufixo = "" if vistos[a["id"]] == 1 else f"|{vistos[a['id']]}"
+        transacoes.append(
+            Transacao(
+                "mercadopago",
+                a["data"],
+                " ".join(" ".join(a["partes"]).split()),
+                centavos(a["valor"].replace("-", "")) * (-1 if "-" in a["valor"] else 1),
+                f"mp|{a['id']}{sufixo}",
+            )
         )
-        for a in ancoras
-    ]
+    return transacoes
 
 
 FATURA_VENC = re.compile(r"Data de vencimento:\s*(\d{2}) ([A-Z]{3}) (\d{4})")
@@ -214,7 +234,27 @@ def ler_fatura_nubank(texto: str) -> list[Transacao]:
     return transacoes
 
 
+def ler_nubank_csv(texto: str) -> list[Transacao]:
+    import csv
+    import io
+
+    transacoes = []
+    for linha in csv.DictReader(io.StringIO(texto)):
+        dia, mes, ano = map(int, linha["Data"].split("/"))
+        partes = [p.strip() for p in linha["Descrição"].split(" - ")]
+        tipo = partes[0]
+        detalhe = partes[1] if len(partes) > 1 and not re.match(r"^[•\d]", partes[1]) else ""
+        valor = round(float(linha["Valor"]) * 100)
+        transacoes.append(Transacao("nubank", date(ano, mes, dia), tipo, valor, f"nucsv|{linha['Identificador']}", detalhe))
+    return transacoes
+
+
 def ler_arquivo(caminho: Path) -> tuple[str | None, list[Transacao]]:
+    if caminho.suffix.lower() == ".csv":
+        texto = caminho.read_text(encoding="utf-8-sig")
+        if texto.startswith("Data,Valor,Identificador,Descrição"):
+            return "nubank", ler_nubank_csv(texto)
+        return None, []
     texto = texto_pdf(caminho)
     banco = identificar(texto)
     if banco == "nubank_cartao":

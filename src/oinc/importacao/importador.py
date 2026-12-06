@@ -166,6 +166,7 @@ class Importador:
         return self.categoria("Outras entradas", "receita"), True
 
     def preparar(self, transacoes: list[Transacao]) -> list[Item]:
+        transacoes = list({t.origem_id: t for t in transacoes}.values())
         itens: list[Item] = []
         rendimentos: dict[tuple[str, str], list[Transacao]] = {}
         for t in transacoes:

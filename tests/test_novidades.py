@@ -169,3 +169,20 @@ def test_atualizar_saldo_do_cofrinho(con):
     assert repo.guardado(caixinha.id) == 30250
     assert saldo_total(con) == 100000
     assert resumo_mes(con, 2026, 12).receitas == 250
+
+
+def test_zerar_e_contar_no_saldo(con):
+    banco = RepositorioContas(con).salvar(Conta("Banco", saldo_inicial=100000))
+    repo = RepositorioCofrinhos(con)
+    reserva = repo.salvar(Cofrinho("Reserva", 500000))
+    repo.movimentar(reserva.id, banco.id, 30000, "2026-12-01")
+    assert saldo_total(con) == 70000
+    reserva.contar_no_saldo = 1
+    repo.salvar(reserva)
+    assert saldo_total(con) == 100000
+    assert repo.zerar(reserva.id, banco.id, "2026-12-02") == 30000
+    assert repo.guardado(reserva.id) == 0 and saldo_total(con) == 100000
+    viagem = repo.salvar(Cofrinho("Viagem", 500000))
+    repo.movimentar(viagem.id, banco.id, 20000, "2026-12-03")
+    repo.zerar(viagem.id, banco.id, "2026-12-04", devolver=False)
+    assert repo.guardado(viagem.id) == 0 and saldo_total(con) == 80000

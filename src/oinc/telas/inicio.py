@@ -11,7 +11,15 @@ from oinc.repositorios.contas_fixas import RepositorioContasFixas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.cartao import divida
 from oinc.servicos.painel import dicas, humor, pode_gastar_por_dia
-from oinc.servicos.saldo import evolucao_saldo, gastos_por_categoria, gastos_por_dia, resumo_mes
+from oinc.servicos.saldo import (
+    amanha,
+    cofrinhos_no_saldo,
+    evolucao_saldo,
+    gastos_por_categoria,
+    gastos_por_dia,
+    resumo_mes,
+    saldos_por_conta,
+)
 from oinc.telas.componentes import SeletorMes, avisar, bolinha, cartao, data_amigavel, vazio
 from oinc.telas.movimentacoes import BarraRapida, FormularioMovimentacao
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
@@ -220,6 +228,7 @@ class TelaInicio(ft.Column):
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     ),
                     ft.Text(formatar(atual), size=32, font_family=FONTE_BLACK),
+                    self.detalhe_contas(),
                     self.aviso_cartao(),
                     ft.Container(grafico, height=110),
                     ft.Row(
@@ -240,6 +249,39 @@ class TelaInicio(ft.Column):
             border_radius=RAIO + 4,
             padding=ft.Padding.only(left=18, right=18, top=16, bottom=12),
             col={"md": 8},
+        )
+
+    def detalhe_contas(self) -> ft.Control:
+        saldos = saldos_por_conta(self.con, ate=amanha())
+        itens = [
+            (ft.Icons.ACCOUNT_BALANCE_ROUNDED, c.nome, saldos.get(c.id, 0))
+            for c in RepositorioContas(self.con).listar()
+            if c.tipo != "cartao" and (saldos.get(c.id, 0) or c.tipo not in ("investimento", "poupanca"))
+        ]
+        itens += [(ft.Icons.SAVINGS_ROUNDED, nome, valor) for nome, valor in cofrinhos_no_saldo(self.con, amanha()).values() if valor]
+        return ft.Row(
+            [
+                ft.Container(
+                    ft.Row(
+                        [
+                            ft.Icon(icone_, size=14, color=ft.Colors.ON_PRIMARY_CONTAINER),
+                            ft.Text(nome, size=12, color=ft.Colors.ON_PRIMARY_CONTAINER),
+                            ft.Text(formatar(valor), size=12, font_family=FONTE_BOLD, color=COR_DESPESA if valor < 0 else None),
+                        ],
+                        spacing=6,
+                        tight=True,
+                    ),
+                    bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+                    border_radius=20,
+                    padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+                    tooltip="Caixinha que conta no saldo" if icone_ == ft.Icons.SAVINGS_ROUNDED else "Conta",
+                )
+                for icone_, nome, valor in itens
+            ],
+            wrap=True,
+            spacing=6,
+            run_spacing=6,
+            visible=len(itens) > 1,
         )
 
     def aviso_cartao(self) -> ft.Control:

@@ -57,3 +57,16 @@ def test_saldo_conta_so_dinheiro(con):
     assert saldo_total(con, ate="2026-12-31") == 490000
     pontos = dict(evolucao_saldo(con, 2026, 12, 10))
     assert pontos[8] == 500000 and pontos[9] == 490000
+
+
+def test_pagamento_sem_fatura_vira_gasto(con):
+    from oinc.servicos.cartao import ajustar_pagamentos_sem_fatura
+
+    banco, cartao, mercado = preparar(con)
+    repo = RepositorioMovimentacoes(con)
+    repo.salvar(Movimentacao("despesa", 10000, "2026-11-20", cartao.id, "Mercado", mercado))
+    pagar(con, fatura(con, cartao, 2026, 12), banco.id, 10000, "2026-12-08")
+    pagar(con, fatura(con, cartao, 2026, 9), banco.id, 5000, "2026-09-08")
+    assert ajustar_pagamentos_sem_fatura(con, cartao) == 1
+    assert resumo_mes(con, 2026, 9).despesas == 5000
+    assert fatura(con, cartao, 2026, 12).situacao(date(2026, 12, 20)) == "Paga"
