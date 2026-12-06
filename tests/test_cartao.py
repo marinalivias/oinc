@@ -70,3 +70,17 @@ def test_pagamento_sem_fatura_vira_gasto(con):
     assert ajustar_pagamentos_sem_fatura(con, cartao) == 1
     assert resumo_mes(con, 2026, 9).despesas == 5000
     assert fatura(con, cartao, 2026, 12).situacao(date(2026, 12, 20)) == "Paga"
+
+
+def test_marcar_e_desmarcar_fatura_paga(con):
+    from oinc.servicos.cartao import desmarcar_paga, marcar_paga
+
+    banco, cartao, mercado = preparar(con)
+    RepositorioMovimentacoes(con).salvar(Movimentacao("despesa", 10000, "2026-11-20", cartao.id, "Mercado", mercado))
+    f = fatura(con, cartao, 2026, 12)
+    assert marcar_paga(con, f, banco.id, "2026-12-05") == 10000
+    f = fatura(con, cartao, 2026, 12)
+    assert f.situacao(date(2026, 12, 6)) == "Paga"
+    assert marcar_paga(con, f, banco.id) == 0
+    desmarcar_paga(con, f)
+    assert fatura(con, cartao, 2026, 12).pago == 0

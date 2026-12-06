@@ -11,7 +11,7 @@ from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
 from oinc import preferencias
 from oinc.servicos.previsao import ENTRADAS, TIPOS_AJUSTE, Ajuste, base_mensal, projetar
-from oinc.telas.componentes import avisar, bolinha, cartao, confirmar, titulo, vazio, estilo_tooltip, tooltip_barras, tooltip_linhas
+from oinc.telas.componentes import avisar, bolinha, cartao, confirmar, titulo, vazio, estilo_tooltip, tooltip_barras, tooltip_linhas, ComoFunciona
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BOLD, FONTE_SEMI
 from oinc.util import MESES, formatar, para_centavos, somar_meses
 
@@ -91,7 +91,7 @@ class TelaPlanejamento(ft.Column):
                             wrap=True,
                             vertical_alignment=ft.CrossAxisAlignment.START,
                         ),
-                        self.explicacao,
+                        ComoFunciona(self.explicacao, "Como a previsão é calculada?"),
                     ],
                     spacing=10,
                 )
@@ -100,7 +100,6 @@ class TelaPlanejamento(ft.Column):
                 ft.Column(
                     [
                         subtitulo("Como a conta é feita"),
-                        ft.Text("Escolha um mês para ver de onde vem e para onde vai o dinheiro.", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                         self.escolha_mes,
                         self.detalhe,
                     ],
@@ -123,11 +122,9 @@ class TelaPlanejamento(ft.Column):
                             ],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                         ),
-                        ft.Text(
+                        ComoFunciona(
                             "Teste ideias sem mudar nada de verdade: cortar um gasto, comprar algo parcelado, ganhar um aumento. "
-                            "O gráfico mostra a previsão atual e a simulada lado a lado.",
-                            size=12,
-                            color=ft.Colors.ON_SURFACE_VARIANT,
+                            "O gráfico mostra a previsão atual e a simulada lado a lado."
                         ),
                         self.lista_ajustes,
                     ],

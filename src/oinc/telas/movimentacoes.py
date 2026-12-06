@@ -11,6 +11,7 @@ from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.rapido import interpretar
 from oinc.telas.componentes import (
+    ComoFunciona,
     COR_DESPESA,
     COR_RECEITA,
     CampoData,
@@ -250,10 +251,13 @@ class BarraRapida(ft.Container):
         self.con = con
         self.ao_salvar = ao_salvar
         self.repo = RepositorioMovimentacoes(con)
-        self.dica = ft.Text(
-            "Escreva o valor e o que foi. Ex.: 4 vendinha, 25 uber pix ontem, 80 mercado 12/11, 600 notebook 6x, +1500 salário",
-            size=12,
-            color=ft.Colors.ON_SURFACE_VARIANT,
+        self.dica = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT, visible=False)
+        self.ajuda = ComoFunciona(
+            "Escreva o valor e o que foi, em qualquer ordem: 4 vendinha, 25 uber pix ontem, 80 mercado 12/11, "
+            "600 notebook 6x, +1500 salário. Pix, débito, crédito e dinheiro viram a forma de pagamento; "
+            "ontem, dia 3 ou 12/11 viram a data; 6x vira parcelas; + ou recebi vira entrada. "
+            "Se a descrição já apareceu antes, o app usa a mesma categoria e conta.",
+            "Como escrever?",
         )
         self.campo = ft.TextField(
             hint_text="Gastei quanto? Ex.: 4 vendinha",
@@ -268,7 +272,7 @@ class BarraRapida(ft.Container):
             suffix=ft.IconButton(ft.Icons.SEND_ROUNDED, tooltip="Salvar", on_click=self.enviar),
             expand=True,
         )
-        super().__init__(ft.Column([ft.Row([self.campo]), self.dica], spacing=4))
+        super().__init__(ft.Column([ft.Row([self.campo]), self.dica, self.ajuda], spacing=2))
 
     def _montar(self):
         rascunho = interpretar(self.campo.value or "")
@@ -290,10 +294,7 @@ class BarraRapida(ft.Container):
         try:
             rascunho, mov = self._montar()
         except ValueError:
-            self.dica.value = (
-                "Escreva o valor e o que foi. Ex.: 4 vendinha, 25 uber pix ontem, 80 mercado 12/11, 600 notebook 6x, +1500 salário"
-            )
-            self.dica.color = ft.Colors.ON_SURFACE_VARIANT
+            self.dica.visible = False
             self.dica.update()
             return
         partes = [("Entrada de " if mov.tipo == "receita" else "") + formatar(rascunho.valor)]
@@ -311,6 +312,7 @@ class BarraRapida(ft.Container):
         final = "Enter para salvar" if mov.categoria_id else "Enter para escolher a categoria"
         self.dica.value = ", ".join(p for p in partes if p) + f".  {final}"
         self.dica.color = ft.Colors.PRIMARY
+        self.dica.visible = True
         self.dica.update()
 
     def enviar(self, _):
@@ -351,8 +353,7 @@ class BarraRapida(ft.Container):
 
     def depois(self):
         self.campo.value = ""
-        self.dica.value = "Escreva o valor e o que foi. Ex.: 4 vendinha, 25 uber pix ontem, 80 mercado 12/11, 600 notebook 6x, +1500 salário"
-        self.dica.color = ft.Colors.ON_SURFACE_VARIANT
+        self.dica.visible = False
         self.ao_salvar()
 
 

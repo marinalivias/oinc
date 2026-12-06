@@ -7,7 +7,7 @@ from oinc.erros import ErroValidacao
 from oinc.modelos import Cofrinho
 from oinc.repositorios.cofrinhos import RepositorioCofrinhos
 from oinc.repositorios.contas import RepositorioContas
-from oinc.telas.componentes import CORES, ICONES, CampoData, avisar, informar, realce, bolinha, confirmar, icone, titulo, vazio
+from oinc.telas.componentes import CORES, ICONES, CampoData, avisar, informar, realce, bolinha, confirmar, icone, titulo, vazio, ComoFunciona
 from oinc.telas.tema import FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar, para_centavos, para_data
 
@@ -331,11 +331,10 @@ class TelaCofrinhos(ft.Column):
         )
 
         no_saldo = ft.Switch(label="Contar no saldo atual", value=bool(c.contar_no_saldo) if c else False)
-        explicacao_saldo = ft.Text(
+        explicacao_saldo = ComoFunciona(
             "Ligado: o que está aqui soma no Saldo atual do Início, como dinheiro disponível (bom para caixinhas que você usa no dia a dia). "
             "Desligado: fica separado, como dinheiro guardado.",
-            size=12,
-            color=ft.Colors.ON_SURFACE_VARIANT,
+            "O que é isso?",
         )
 
         def salvar(_):

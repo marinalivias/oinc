@@ -9,6 +9,7 @@ from oinc.modelos import Conta
 from oinc.repositorios.contas import RepositorioContas
 from oinc.servicos import cartao as servico
 from oinc.telas.componentes import (
+    confirmar,
     estilo_tooltip,
     tooltip_barras,
     tooltip_linhas,
@@ -143,8 +144,11 @@ class TelaCartoes(ft.Column):
                 dias = (f.vencimento - hoje).days
                 prazo += f" ({'hoje' if dias == 0 else f'faltam {dias} dias'})"
         botoes = []
-        if restante > 0 and situacao != "Aberta":
-            botoes.append(ft.FilledButton("Pagar fatura", icon=ft.Icons.PAYMENTS_ROUNDED, on_click=lambda _: self.pagar(f, restante)))
+        if restante > 0:
+            botoes.append(ft.FilledButton("Marcar como paga", icon=ft.Icons.TASK_ALT_ROUNDED, on_click=lambda _: self.marcar_paga(f)))
+            botoes.append(ft.TextButton("Pagar outro valor", icon=ft.Icons.EDIT_ROUNDED, on_click=lambda _: self.pagar(f, restante)))
+        elif f.pago > 0:
+            botoes.append(ft.OutlinedButton("Desmarcar pagamento", icon=ft.Icons.UNDO_ROUNDED, on_click=lambda _: self.desmarcar(f)))
         principal = ft.Container(
             ft.Column(
                 [
@@ -357,6 +361,28 @@ class TelaCartoes(ft.Column):
             spacing=12,
             run_spacing=12,
             vertical_alignment=ft.CrossAxisAlignment.START,
+        )
+
+    def marcar_paga(self, f) -> None:
+        try:
+            valor = servico.marcar_paga(self.con, f)
+        except ErroValidacao as erro:
+            avisar(self._page, str(erro), erro=True)
+            return
+        conta = self.repo.obter(servico.conta_padrao_pagamento(self.con, f.cartao))
+        avisar(self._page, f"{f.nome} marcada como paga: {formatar(valor)} saindo de {conta.nome if conta else 'sua conta'}")
+        self.atualizar()
+
+    def desmarcar(self, f) -> None:
+        def executar():
+            servico.desmarcar_paga(self.con, f)
+            self.atualizar()
+
+        confirmar(
+            self._page,
+            "Desmarcar pagamento",
+            f"Os pagamentos da {f.nome.lower()} ({formatar(f.pago)}) serão excluídos e o valor volta para a conta.",
+            executar,
         )
 
     def pagar(self, f, restante: int) -> None:

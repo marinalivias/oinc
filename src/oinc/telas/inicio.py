@@ -9,7 +9,8 @@ from oinc.erros import ErroValidacao
 from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
-from oinc.servicos.cartao import divida
+from oinc.servicos.cartao import desmarcar_paga, divida, marcar_paga
+from oinc.servicos.cartao import fatura as fatura_cartao
 from oinc.servicos.painel import dicas, dicas_ano, humor, humor_ano
 from oinc.servicos.saldo import (
     amanha,
@@ -724,14 +725,16 @@ class TelaInicio(ft.Column):
     def preencher_fixas(self, ano: int, mes: int) -> None:
         repo = RepositorioContasFixas(self.con)
         situacao = repo.situacao_mes(ano, mes)
-        if not situacao:
+        faturas = [f for f in (fatura_cartao(self.con, c, ano, mes) for c in RepositorioContas(self.con).cartoes()) if f.total > 0]
+        if not situacao and not faturas:
             self.fixas_resumo.value = "Cadastre aluguel, faculdade, assinaturas e outras contas que se repetem todo mês para ir marcando o que já pagou."
             self.fixas.controls = []
             return
-        pagas = sum(1 for _, pago in situacao if pago)
-        falta = sum(repo.valor_estimado(f) for f, pago in situacao if not pago)
+        pagas = sum(1 for _, pago in situacao if pago) + sum(1 for f in faturas if f.pago >= f.total)
+        falta = sum(repo.valor_estimado(f) for f, pago in situacao if not pago) + sum(max(f.total - f.pago, 0) for f in faturas)
+        total_itens = len(situacao) + len(faturas)
         self.fixas_resumo.value = (
-            f"{pagas} de {len(situacao)} pagas" + (f", faltam {formatar(falta)}" if falta else ". Tudo pago!")
+            f"{pagas} de {total_itens} pagas" + (f", faltam {formatar(falta)}" if falta else ". Tudo pago!")
         )
 
         def pagar_com_valor(fixa, caixa):
@@ -813,7 +816,42 @@ class TelaInicio(ft.Column):
                 height=50,
             )
             for fixa, pago in situacao
-        ]
+        ] + [self.linha_fatura(f) for f in faturas]
+
+    def linha_fatura(self, f) -> ft.Row:
+        paga = f.pago >= f.total
+
+        def marcar(e):
+            try:
+                if e.control.value and not paga:
+                    marcar_paga(self.con, f)
+                elif not e.control.value and f.pago:
+                    desmarcar_paga(self.con, f)
+            except ErroValidacao as erro:
+                avisar(self._page, str(erro), erro=True)
+            self.atualizar()
+
+        return ft.Row(
+            [
+                ft.Checkbox(value=paga, on_change=marcar),
+                ft.Column(
+                    [
+                        ft.Row(
+                            [
+                                ft.Icon(ft.Icons.CREDIT_CARD_ROUNDED, size=14, color=ft.Colors.ON_SURFACE_VARIANT),
+                                ft.Text(f"Fatura {f.cartao.nome}", font_family=FONTE_SEMI, color=ft.Colors.ON_SURFACE_VARIANT if paga else None),
+                            ],
+                            spacing=6,
+                        ),
+                        ft.Text(f"Vence dia {f.vencimento.day}", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ],
+                    spacing=0,
+                    expand=True,
+                ),
+                ft.Text(formatar(f.total), font_family=FONTE_BOLD, color=ft.Colors.ON_SURFACE_VARIANT if paga else COR_DESPESA),
+            ],
+            height=50,
+        )
 
     def cartao_dica(self, dica) -> ft.Container:
         icone_, fundo, cor = ESTILO_DICA[dica.tipo]

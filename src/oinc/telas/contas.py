@@ -13,6 +13,7 @@ from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.cartao import comprometido, divida
 from oinc.servicos.saldo import amanha, saldos_por_conta
 from oinc.telas.componentes import (
+    ComoFunciona,
     COR_DESPESA,
     COR_RECEITA,
     CORES,
@@ -71,22 +72,11 @@ class TelaContas(ft.Column):
             self.grade,
             self.titulo_cartoes,
             self.cartoes,
-            ft.Container(
-                ft.Row(
-                    [
-                        ft.Icon(ft.Icons.LIGHTBULB_OUTLINE_ROUNDED, size=18, color=ft.Colors.ON_SURFACE_VARIANT),
-                        ft.Text(
-                            "Contas são os lugares onde o seu dinheiro fica: banco, carteira, poupança. Saldo inicial é quanto a conta tinha "
-                            "quando você começou a usar o app. Se usa um lugar só, deixe só uma conta e o app nem pergunta a conta nos lançamentos.",
-                            size=12,
-                            color=ft.Colors.ON_SURFACE_VARIANT,
-                            expand=True,
-                        ),
-                    ],
-                    vertical_alignment=ft.CrossAxisAlignment.START,
-                    spacing=10,
-                ),
-                padding=ft.Padding.symmetric(horizontal=4, vertical=8),
+            ComoFunciona(
+                "Contas são os lugares onde o seu dinheiro fica: banco, carteira, poupança. Saldo inicial é quanto a conta tinha "
+                "quando você começou a usar o app. Se usa um lugar só, deixe só uma conta e o app nem pergunta a conta nos lançamentos. "
+                "Tudo somado é o dinheiro das contas mais o dos cofrinhos, menos o que falta pagar de cartão.",
+                "Como funcionam as contas?",
             ),
         ]
 

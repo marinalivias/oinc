@@ -47,18 +47,28 @@ def main(page: ft.Page):
     page.theme_mode = MODOS.get(preferencias.ler().get("tema"), ft.ThemeMode.SYSTEM)
     page.padding = 0
 
-    carregando = ft.Container(
+    logo = ft.Container(
         ft.Column(
             [
-                ft.Image(src="mascote_feliz.svg", width=130, height=130),
-                ft.Text("oinc", size=40, font_family=FONTE_BLACK, color=ft.Colors.PRIMARY),
-                ft.Text("Contando as moedinhas...", color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Container(ft.ProgressBar(width=180, color=ft.Colors.PRIMARY, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, border_radius=6), padding=ft.Padding.only(top=12)),
+                ft.Image(src="icone.svg", width=112, height=112),
+                ft.Text("oinc", size=44, font_family=FONTE_BLACK, color=ft.Colors.PRIMARY),
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            alignment=ft.MainAxisAlignment.CENTER,
-            spacing=4,
+            spacing=0,
         ),
+        scale=0.82,
+        opacity=0,
+        animate_scale=ft.Animation(520, ft.AnimationCurve.EASE_OUT_BACK),
+        animate_opacity=ft.Animation(320, ft.AnimationCurve.EASE_OUT),
+    )
+    barra = ft.Container(
+        ft.ProgressBar(width=120, bar_height=4, color=ft.Colors.PRIMARY, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, border_radius=4),
+        opacity=0,
+        animate_opacity=ft.Animation(400, ft.AnimationCurve.EASE_OUT),
+        padding=ft.Padding.only(top=18),
+    )
+    carregando = ft.Container(
+        ft.Column([logo, barra], horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.CENTER, spacing=0),
         alignment=ft.Alignment.CENTER,
         expand=True,
         bgcolor=ft.Colors.SURFACE,
@@ -66,7 +76,7 @@ def main(page: ft.Page):
     raiz = ft.AnimatedSwitcher(
         carregando,
         transition=ft.AnimatedSwitcherTransition.FADE,
-        duration=450,
+        duration=380,
         switch_in_curve=ft.AnimationCurve.EASE_OUT,
         expand=True,
     )
@@ -75,6 +85,11 @@ def main(page: ft.Page):
     if not page.web:
         page.window.visible = True
         page.update()
+    time.sleep(0.05)
+    logo.scale = 1
+    logo.opacity = 1
+    barra.opacity = 1
+    page.update()
     inicio_carga = time.monotonic()
 
     con = conectar()
@@ -121,25 +136,43 @@ def main(page: ft.Page):
     area = ft.Container(troca, expand=True, padding=ft.Padding.only(left=20, right=24, top=18, bottom=16))
     trocas = {"n": 0}
 
-    async def subir(conteudo: ft.Container) -> None:
+    def blocos(tela) -> list:
+        return [c for c in getattr(tela, "controls", [])[:12] if c.visible is not False]
+
+    def preparar_cascata(tela) -> list:
+        filhos = blocos(tela)
+        for filho in filhos:
+            filho.animate_opacity = ft.Animation(int(DURACAO * 1.1), ft.AnimationCurve.EASE_OUT)
+            filho.animate_offset = ft.Animation(int(DURACAO * 1.4), ft.AnimationCurve.EASE_OUT_CUBIC)
+            filho.opacity = 0
+            filho.offset = ft.Offset(0, 0.12)
+        return filhos
+
+    async def cascata(conteudo: ft.Container, filhos: list) -> None:
         await asyncio.sleep(0.03)
         conteudo.offset = ft.Offset(0, 0)
         conteudo.update()
+        for filho in filhos:
+            filho.opacity = 1
+            filho.offset = ft.Offset(0, 0)
+            filho.update()
+            await asyncio.sleep(DURACAO / 1000 / 7)
 
     def mostrar(indice: int) -> None:
         tela = telas[indice]
         tela.recarregar()
         trocas["n"] += 1
+        filhos = preparar_cascata(tela)
         conteudo = ft.Container(
             tela,
             expand=True,
             key=f"tela-{indice}-{trocas['n']}",
-            offset=ft.Offset(0, 0.035),
+            offset=ft.Offset(0, 0.02),
             animate_offset=ft.Animation(int(DURACAO * 1.2), ft.AnimationCurve.EASE_OUT_CUBIC),
         )
         troca.content = conteudo
         page.update()
-        page.run_task(subir, conteudo)
+        page.run_task(cascata, conteudo, filhos)
 
     def escuro() -> bool:
         if page.theme_mode == ft.ThemeMode.SYSTEM:
@@ -190,10 +223,13 @@ def main(page: ft.Page):
         )
         layout = ft.Row([trilho, area], expand=True, spacing=0)
     telas[0].recarregar()
-    troca.content = ft.Container(telas[0], expand=True, key="tela-0")
-    time.sleep(max(0.0, 0.9 - (time.monotonic() - inicio_carga)))
+    filhos_iniciais = preparar_cascata(telas[0])
+    conteudo_inicial = ft.Container(telas[0], expand=True, key="tela-0")
+    troca.content = conteudo_inicial
+    time.sleep(max(0.0, 0.7 - (time.monotonic() - inicio_carga)))
     raiz.content = layout
     page.update()
+    page.run_task(cascata, conteudo_inicial, filhos_iniciais)
 
 
 def executar():

@@ -323,3 +323,30 @@ def realce(container: ft.Container) -> ft.Container:
 
     container.on_hover = passar
     return container
+
+
+class ComoFunciona(ft.Column):
+    def __init__(self, texto: str | ft.Text = "", rotulo: str = "Como funciona?"):
+        self.texto = texto if isinstance(texto, ft.Text) else ft.Text(texto)
+        self.texto.size = 12
+        self.texto.color = ft.Colors.ON_SURFACE_VARIANT
+        self.caixa = ft.Container(
+            self.texto,
+            visible=False,
+            bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.PRIMARY),
+            border_radius=12,
+            padding=12,
+            animate_opacity=ft.Animation(220, ft.AnimationCurve.EASE_OUT),
+        )
+        self.botao = ft.TextButton(
+            rotulo,
+            icon=ft.Icons.HELP_OUTLINE_ROUNDED,
+            on_click=self.alternar,
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=6, vertical=0)),
+        )
+        super().__init__([self.botao, self.caixa], spacing=4, tight=True)
+
+    def alternar(self, _):
+        self.caixa.visible = not self.caixa.visible
+        self.botao.icon = ft.Icons.EXPAND_LESS_ROUNDED if self.caixa.visible else ft.Icons.HELP_OUTLINE_ROUNDED
+        self.update()

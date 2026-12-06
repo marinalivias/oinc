@@ -3,8 +3,11 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from oinc.erros import ErroValidacao
 from oinc.modelos import Conta, Movimentacao
+from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
+from oinc.servicos.saldo import saldos_por_conta
 from oinc.util import MESES, somar_meses
 
 
@@ -155,3 +158,34 @@ def ajustar_pagamentos_sem_fatura(con: sqlite3.Connection, cartao: Conta) -> int
         repo.salvar(m)
         convertidos += 1
     return convertidos
+
+
+def conta_padrao_pagamento(con: sqlite3.Connection, cartao: Conta) -> str | None:
+    contas = [c for c in RepositorioContas(con).listar() if c.tipo != "cartao"]
+    if not contas:
+        return None
+    primeira = cartao.nome.lower().replace("cartão", "").replace("cartao", "").split()
+    for c in contas:
+        if primeira and primeira[0] in c.nome.lower():
+            return c.id
+    saldos = saldos_por_conta(con)
+    return max(contas, key=lambda c: saldos.get(c.id, 0)).id
+
+
+def marcar_paga(con: sqlite3.Connection, f: Fatura, conta_id: str | None = None, data: str | None = None) -> int:
+    restante = f.total - f.pago
+    if restante <= 0:
+        return 0
+    conta_id = conta_id or conta_padrao_pagamento(con, f.cartao)
+    if not conta_id:
+        raise ErroValidacao("Cadastre a conta de onde sai o pagamento primeiro.")
+    hoje = date.today()
+    quando = data or (hoje if hoje >= f.fechamento else f.fechamento).isoformat()
+    pagar(con, f, conta_id, restante, quando)
+    return restante
+
+
+def desmarcar_paga(con: sqlite3.Connection, f: Fatura) -> None:
+    repo = RepositorioMovimentacoes(con)
+    for p in f.pagamentos:
+        repo.excluir(p["id"])
