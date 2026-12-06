@@ -9,7 +9,8 @@ from oinc.modelos import METODOS, ContaFixa
 from oinc.repositorios.categorias import RepositorioCategorias
 from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
-from oinc.servicos.previsao import TIPOS_AJUSTE, Ajuste, base_mensal, projetar
+from oinc import preferencias
+from oinc.servicos.previsao import ENTRADAS, TIPOS_AJUSTE, Ajuste, base_mensal, projetar
 from oinc.telas.componentes import avisar, bolinha, cartao, confirmar, titulo, vazio, estilo_tooltip, tooltip_barras, tooltip_linhas
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BOLD, FONTE_SEMI
 from oinc.util import MESES, formatar, para_centavos, somar_meses
@@ -37,7 +38,22 @@ class TelaPlanejamento(ft.Column):
             selected=["6"],
             on_change=lambda _: self.atualizar(),
         )
-        self.cofrinhos = ft.Switch(label="Contar o que planejo guardar nos cofrinhos", value=True, on_change=lambda _: self.atualizar())
+        self.cofrinhos = ft.Switch(label="Somar o dinheiro dos cofrinhos", value=True, on_change=lambda _: self.atualizar())
+        self.extras = ft.Switch(label="Contar entradas extras", value=False, on_change=lambda _: self.atualizar())
+        self.renda = ft.TextField(
+            label="Salário por mês",
+            prefix=ft.Text("R$ "),
+            width=220,
+            dense=True,
+            on_submit=self.salvar_renda,
+            on_blur=self.salvar_renda,
+        )
+        self.ajuda_renda = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.numeros = ft.ResponsiveRow(spacing=12, run_spacing=12)
+        self.escolha_mes = ft.Row(spacing=6, wrap=True, run_spacing=6)
+        self.detalhe = ft.Column(spacing=4)
+        self.mes_detalhe = 0
+        self.previstos = []
         self.grafico = ft.Container(height=220)
         self.legenda = ft.Row(spacing=16, wrap=True)
         self.frase = ft.Text(size=15, font_family=FONTE_SEMI)
@@ -57,12 +73,36 @@ class TelaPlanejamento(ft.Column):
             cartao(
                 ft.Column(
                     [
-                        ft.Row([subtitulo("Previsão do saldo"), self.horizonte], alignment=ft.MainAxisAlignment.SPACE_BETWEEN, wrap=True),
+                        ft.Row([subtitulo("Previsão do seu dinheiro"), self.horizonte], alignment=ft.MainAxisAlignment.SPACE_BETWEEN, wrap=True),
+                        self.numeros,
                         self.frase,
                         self.grafico,
                         self.legenda,
-                        self.cofrinhos,
+                        ft.Divider(height=8),
+                        ft.Row(
+                            [
+                                ft.Column(
+                                    [self.renda, ft.Row([self.ajuda_renda, ft.TextButton("Usar a média", on_click=self.usar_media)], spacing=4)],
+                                    spacing=2,
+                                ),
+                                ft.Column([self.extras, self.cofrinhos], spacing=0),
+                            ],
+                            spacing=24,
+                            wrap=True,
+                            vertical_alignment=ft.CrossAxisAlignment.START,
+                        ),
                         self.explicacao,
+                    ],
+                    spacing=10,
+                )
+            ),
+            cartao(
+                ft.Column(
+                    [
+                        subtitulo("Como a conta é feita"),
+                        ft.Text("Escolha um mês para ver de onde vem e para onde vai o dinheiro.", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                        self.escolha_mes,
+                        self.detalhe,
                     ],
                     spacing=10,
                 )
@@ -121,35 +161,92 @@ class TelaPlanejamento(ft.Column):
         categoria = RepositorioCategorias(self.con).obter(categoria_id) if categoria_id else None
         return categoria.nome if categoria else None
 
+    def renda_salva(self) -> int | None:
+        valor = preferencias.ler().get("renda_mensal")
+        return int(valor) if valor else None
+
+    def salvar_renda(self, _):
+        texto = (self.renda.value or "").strip()
+        try:
+            valor = para_centavos(texto) if texto else None
+        except ValueError:
+            self.renda.error = "Valor inválido"
+            self.renda.update()
+            return
+        self.renda.error = None
+        if valor != self.renda_salva():
+            preferencias.salvar("renda_mensal", valor)
+            self.atualizar()
+
+    def usar_media(self, _):
+        preferencias.salvar("renda_mensal", None)
+        self.atualizar()
+
+    def escolher_mes(self, indice: int) -> None:
+        self.mes_detalhe = indice
+        self.preencher_detalhe()
+        self._page.update()
+
     def recarregar(self) -> None:
         meses = int(self.horizonte.selected[0])
-        com_cofrinhos = bool(self.cofrinhos.value)
-        normal = projetar(self.con, meses, incluir_cofrinhos=com_cofrinhos)
-        simulado = projetar(self.con, meses, self.ajustes, incluir_cofrinhos=com_cofrinhos) if self.ajustes else None
         base = base_mensal(self.con)
+        renda = self.renda_salva()
+        opcoes = dict(somar_cofrinhos=bool(self.cofrinhos.value), renda=renda, contar_extras=bool(self.extras.value))
+        normal = projetar(self.con, meses, **opcoes)
+        simulado = projetar(self.con, meses, self.ajustes, **opcoes) if self.ajustes else None
+        self.previstos = simulado or normal
+        self.mes_detalhe = min(self.mes_detalhe, len(self.previstos) - 1)
+
+        self.renda.value = formatar(renda if renda is not None else base.salario).removeprefix("R$ ")
+        self.ajuda_renda.value = (
+            f"Média dos últimos {base.meses} meses: {formatar(base.salario)}" if base.meses else "Ainda sem histórico de salário"
+        )
+        self.extras.label = f"Contar entradas extras (média de {formatar(base.extras)})"
 
         self.desenhar_grafico(normal, simulado)
-        fim = normal[-1]
-        texto = f"No fim de {MESES[fim.mes - 1].lower()} de {fim.ano}, a previsão é de {formatar(fim.saldo)}"
+        hoje_valor = normal[0].inicio
+        fim = (simulado or normal)[-1]
+        futuros = (simulado or normal)[1:]
+        sobra = sum(m.entradas - m.saidas for m in futuros) // len(futuros) if futuros else 0
+
+        def numero(rotulo, valor, cor=None, ajuda=""):
+            return cartao(
+                ft.Column(
+                    [
+                        ft.Text(rotulo, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                        ft.Text(formatar(valor), size=20, font_family=FONTE_BOLD, color=cor),
+                        ft.Text(ajuda, size=11, color=ft.Colors.ON_SURFACE_VARIANT, visible=bool(ajuda)),
+                    ],
+                    spacing=2,
+                ),
+                col={"xs": 6, "md": 3},
+            )
+
+        self.numeros.controls = [
+            numero("Você tem hoje", hoje_valor, ajuda="contas e cofrinhos" if self.cofrinhos.value else "só nas contas"),
+            numero(f"Fim de {MESES[normal[0].mes - 1].lower()}", (simulado or normal)[0].saldo, COR_DESPESA if (simulado or normal)[0].saldo < 0 else None),
+            numero(f"Fim de {MESES[fim.mes - 1].lower()}/{str(fim.ano)[2:]}", fim.saldo, COR_DESPESA if fim.saldo < 0 else COR_RECEITA),
+            numero("Sobra por mês", sobra, COR_RECEITA if sobra >= 0 else COR_DESPESA, "média dos próximos meses"),
+        ]
+
+        texto = f"Se tudo seguir como nos últimos meses, no fim de {MESES[fim.mes - 1].lower()} de {fim.ano} você terá {formatar(fim.saldo)}"
         if simulado:
-            diferenca = simulado[-1].saldo - fim.saldo
-            texto += f". Com as simulações: {formatar(simulado[-1].saldo)} ({formatar(diferenca, sinal=True)})"
+            diferenca = simulado[-1].saldo - normal[-1].saldo
+            texto += f" com as simulações ({formatar(diferenca, sinal=True)} do que sem elas)"
         negativo = next((m for m in (simulado or normal) if m.saldo < 0), None)
         if negativo:
-            texto += f". Atenção: o saldo fica negativo em {MESES[negativo.mes - 1].lower()}"
+            texto += f". Atenção: o dinheiro acaba em {MESES[negativo.mes - 1].lower()}"
         self.frase.value = texto + "."
         self.frase.color = COR_DESPESA if negativo else None
 
         if base.meses:
             self.explicacao.value = (
-                f"A previsão usa a média {'do último mês' if base.meses == 1 else f'dos últimos {base.meses} meses'}: entradas de {formatar(base.receitas)} "
-                f"e gastos do dia a dia de {formatar(base.variaveis)} por mês, mais as contas fixas, as parcelas que já "
-                "estão lançadas e o que você planeja guardar."
+                f"Todo mês entram o salário e saem as contas fixas, as parcelas já lançadas e os gastos do dia a dia "
+                f"(média de {formatar(base.variaveis)} nos últimos {base.meses} meses). Neste mês, só conta o que ainda falta acontecer, "
+                "incluindo a fatura do cartão em aberto."
             )
         else:
-            self.explicacao.value = (
-                "Ainda não há meses anteriores para tirar uma média. A previsão fica melhor conforme você registra os gastos."
-            )
+            self.explicacao.value = "Ainda não há meses anteriores para tirar uma média. A previsão fica melhor conforme você registra os gastos."
 
         self.lista_ajustes.controls = [
             ft.Chip(
@@ -160,8 +257,56 @@ class TelaPlanejamento(ft.Column):
             for a in self.ajustes
         ] or [ft.Text("Nenhuma simulação ainda.", size=12, color=ft.Colors.ON_SURFACE_VARIANT)]
 
+        self.preencher_detalhe()
         self.preencher_tabela(normal, simulado)
         self.preencher_fixas()
+
+    def preencher_detalhe(self) -> None:
+        self.escolha_mes.controls = [
+            ft.Chip(
+                label=ft.Text("Este mês" if i == 0 else m.nome),
+                selected=i == self.mes_detalhe,
+                on_select=lambda e, i=i: self.escolher_mes(i),
+            )
+            for i, m in enumerate(self.previstos)
+        ]
+        m = self.previstos[self.mes_detalhe]
+
+        def linha(rotulo, valor, entrada=None, forte=False, ajuda=""):
+            cor = None if entrada is None else (COR_RECEITA if entrada else COR_DESPESA)
+            texto_valor = formatar(valor) if entrada is None else formatar(valor if entrada else -valor, sinal=True)
+            return ft.Container(
+                ft.Row(
+                    [
+                        ft.Column(
+                            [
+                                ft.Text(rotulo, font_family=FONTE_BOLD if forte else FONTE_SEMI),
+                                ft.Text(ajuda, size=11, color=ft.Colors.ON_SURFACE_VARIANT, visible=bool(ajuda)),
+                            ],
+                            spacing=0,
+                            expand=True,
+                        ),
+                        ft.Text(texto_valor, font_family=FONTE_BOLD, color=cor, size=16 if forte else 14),
+                    ]
+                ),
+                padding=ft.Padding.symmetric(vertical=6, horizontal=4),
+                border=ft.Border(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)) if not forte else None,
+            )
+
+        ajudas = {
+            "Salário": "já recebido este mês" if self.mes_detalhe == 0 and m.partes.get("Salário", 0) == 0 else "",
+            "Fatura do cartão": "fatura em aberto que ainda vai ser paga",
+            "Contas fixas": "as que ainda não foram marcadas como pagas" if self.mes_detalhe == 0 else "todas as contas fixas ativas",
+            "Parcelas": "parcelas e lançamentos já agendados",
+            "Gastos do dia a dia": "o que ainda deve sair este mês, pela média" if self.mes_detalhe == 0 else "média dos últimos meses",
+            "Guardar nos cofrinhos": "o que os cofrinhos pedem para cumprir o prazo",
+        }
+        linhas = [linha("Começa com", m.inicio, forte=True)]
+        for nome, valor in m.partes.items():
+            if valor or nome == "Salário":
+                linhas.append(linha(nome, valor, nome in ENTRADAS, ajuda=ajudas.get(nome, "")))
+        linhas.append(linha("Termina com", m.saldo, forte=True))
+        self.detalhe.controls = linhas
 
     def desenhar_grafico(self, normal, simulado) -> None:
         def serie(pontos, cor, tracejado=False):

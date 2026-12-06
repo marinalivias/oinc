@@ -47,9 +47,10 @@ Todas têm também `criado_em`, `atualizado_em` e `excluido`.
 
 Em `servicos/previsao.py`:
 
-- Base: média dos últimos 3 meses (ou menos, se não houver) de entradas e de gastos do dia a dia, sem contar contas fixas e parcelas.
-- Para cada mês: entradas médias, contas fixas ativas, lançamentos já agendados (parcelas), gastos do dia a dia e o que os cofrinhos pedem por mês para cumprir o prazo.
-- No mês atual, desconta o que já entrou, o que já foi gasto e as contas já pagas.
+- Começa com o dinheiro de hoje: saldo das contas e, por padrão, o que está nos cofrinhos.
+- Entradas: o salário (média da categoria Salário nos últimos 3 meses, ou o valor que a pessoa informar) e, se ela quiser, a média das outras entradas.
+- Saídas: contas fixas ativas (respeitando o fim das parcelas), lançamentos já agendados, gastos do dia a dia (média dos últimos meses sem fixas e parcelas) e, no mês atual, a fatura do cartão em aberto.
+- No mês atual só entra o que ainda falta acontecer: se o salário já caiu, ele não conta de novo.
 - Simulações são ajustes aplicados em cima da previsão: cortar uma porcentagem da média de uma categoria, compra à vista, compra parcelada, mudança de renda ou conta fixa nova. Nada é gravado no banco.
 
 ## Preparado para sincronizar

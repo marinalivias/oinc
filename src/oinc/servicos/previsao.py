@@ -6,7 +6,7 @@ from oinc.repositorios.cofrinhos import RepositorioCofrinhos
 from oinc.repositorios.contas import RepositorioContas
 from oinc.servicos.cartao import divida
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
-from oinc.servicos.saldo import resumo_mes, saldo_total
+from oinc.servicos.saldo import cofrinhos_no_saldo, resumo_mes, saldo_total
 from oinc.util import MESES, intervalo_mes, somar_meses
 
 TIPOS_AJUSTE = {
@@ -47,6 +47,8 @@ class Base:
     variaveis: int
     por_categoria: dict[str, int]
     meses: int
+    salario: int = 0
+    extras: int = 0
 
 
 @dataclass
@@ -57,6 +59,7 @@ class MesPrevisto:
     saidas: int
     saldo: int
     partes: dict[str, int] = field(default_factory=dict)
+    inicio: int = 0
 
     @property
     def nome(self) -> str:
@@ -65,7 +68,7 @@ class MesPrevisto:
 
 def base_mensal(con: sqlite3.Connection, hoje: date | None = None, meses: int = 3) -> Base:
     hoje = hoje or date.today()
-    receitas = variaveis = 0
+    receitas = variaveis = salario = extras = 0
     por_categoria: dict[str, int] = {}
     usados = 0
     for i in range(1, meses + 1):
@@ -85,6 +88,19 @@ def base_mensal(con: sqlite3.Connection, hoje: date | None = None, meses: int = 
         usados += 1
         receitas += linha["r"]
         variaveis += linha["v"]
+        renda = con.execute(
+            """
+            SELECT COALESCE(SUM(CASE WHEN COALESCE(pai.nome, cat.nome) = 'Salário' THEN m.valor END), 0) AS salario,
+                   COALESCE(SUM(CASE WHEN COALESCE(pai.nome, cat.nome) NOT IN ('Salário', 'Estornos') THEN m.valor END), 0) AS extras
+            FROM movimentacao m
+            LEFT JOIN categoria cat ON cat.id = m.categoria_id
+            LEFT JOIN categoria pai ON pai.id = cat.pai_id
+            WHERE m.excluido = 0 AND m.tipo = 'receita' AND m.data >= ? AND m.data < ?
+            """,
+            (inicio, fim),
+        ).fetchone()
+        salario += renda["salario"]
+        extras += renda["extras"]
         for c in con.execute(
             """
             SELECT COALESCE(cat.pai_id, cat.id) AS id, SUM(m.valor) AS total
@@ -104,7 +120,25 @@ def base_mensal(con: sqlite3.Connection, hoje: date | None = None, meses: int = 
         variaveis // usados,
         {k: v // usados for k, v in por_categoria.items()},
         usados,
+        salario // usados,
+        extras // usados,
     )
+
+
+def recebido_no_mes(con: sqlite3.Connection, ano: int, mes: int, ate: str) -> tuple[int, int]:
+    inicio, _ = intervalo_mes(ano, mes)
+    linha = con.execute(
+        """
+        SELECT COALESCE(SUM(CASE WHEN COALESCE(pai.nome, cat.nome) = 'Salário' THEN m.valor END), 0) AS salario,
+               COALESCE(SUM(CASE WHEN COALESCE(pai.nome, cat.nome) NOT IN ('Salário', 'Estornos') THEN m.valor END), 0) AS extras
+        FROM movimentacao m
+        LEFT JOIN categoria cat ON cat.id = m.categoria_id
+        LEFT JOIN categoria pai ON pai.id = cat.pai_id
+        WHERE m.excluido = 0 AND m.tipo = 'receita' AND m.data >= ? AND m.data < ?
+        """,
+        (inicio, ate),
+    ).fetchone()
+    return linha["salario"], linha["extras"]
 
 
 def _agendado(con: sqlite3.Connection, inicio: str, fim: str) -> tuple[int, int]:
@@ -141,67 +175,69 @@ def projetar(
     meses: int = 6,
     ajustes: list[Ajuste] | None = None,
     hoje: date | None = None,
-    incluir_cofrinhos: bool = True,
+    somar_cofrinhos: bool = True,
+    renda: int | None = None,
+    contar_extras: bool = False,
 ) -> list[MesPrevisto]:
     hoje = hoje or date.today()
     ajustes = ajustes or []
     base = base_mensal(con, hoje)
+    salario = base.salario if renda is None else renda
     fixas = RepositorioContasFixas(con)
     cofrinhos = RepositorioCofrinhos(con)
     amanha_iso = date.fromordinal(hoje.toordinal() + 1).isoformat()
     saldo = saldo_total(con, ate=amanha_iso)
+    if somar_cofrinhos:
+        no_saldo = sum(v for _, v in cofrinhos_no_saldo(con, amanha_iso).values())
+        saldo += cofrinhos.total_guardado() - no_saldo
     previstos = []
 
     for indice in range(0, meses + 1):
         ano, mes = somar_meses(hoje.year, hoje.month, indice)
         inicio, fim = intervalo_mes(ano, mes)
         partes: dict[str, int] = {}
-        reserva = 0
-        if incluir_cofrinhos:
-            for c in cofrinhos.listar():
-                valor = cofrinhos.por_mes(c, hoje)
-                if valor and c.prazo and (ano, mes) <= tuple(map(int, c.prazo.split("-")[:2])):
-                    reserva += valor
         if indice == 0:
-            ja = resumo_mes(con, ano, mes)
             agendado_r, agendado_d = _agendado(con, amanha_iso, fim)
+            recebido_salario, recebido_extras = recebido_no_mes(con, ano, mes, amanha_iso)
+            partes["Salário"] = 0 if recebido_salario >= salario * 0.5 else max(salario - recebido_salario, 0)
+            partes["Outras entradas"] = max(base.extras - recebido_extras, 0) if contar_extras else 0
+            partes["Já agendado para entrar"] = agendado_r
             feitas_var = con.execute(
                 "SELECT COALESCE(SUM(valor), 0) FROM movimentacao WHERE excluido = 0 AND tipo = 'despesa' "
                 "AND fixa_id IS NULL AND grupo_id IS NULL AND data >= ? AND data < ?",
                 (inicio, amanha_iso),
             ).fetchone()[0]
-            entradas_previstas = max(base.receitas - ja.receitas, 0) if base.meses else 0
-            partes["Entradas previstas"] = entradas_previstas + agendado_r
-            partes["Contas fixas a pagar"] = sum(
-                fixas.valor_estimado(f) for f, pago in fixas.situacao_mes(ano, mes) if not pago
-            )
-            partes["Parcelas e agendados"] = agendado_d
+            partes["Fatura do cartão"] = sum(max(divida(con, c, hoje), 0) for c in RepositorioContas(con).cartoes())
+            partes["Contas fixas"] = sum(fixas.valor_estimado(f) for f, pago in fixas.situacao_mes(ano, mes) if not pago)
+            partes["Parcelas"] = agendado_d
             partes["Gastos do dia a dia"] = max(base.variaveis - feitas_var, 0)
-            partes["Faturas do cartão"] = sum(
-                max(divida(con, c, hoje), 0) for c in RepositorioContas(con).cartoes()
-            )
-            reserva = max(reserva - ja.guardado, 0)
         else:
             agendado_r, agendado_d = _agendado(con, inicio, fim)
-            partes["Entradas previstas"] = base.receitas + agendado_r
-            partes["Contas fixas a pagar"] = fixas.total_mes(ano, mes)
-            partes["Parcelas e agendados"] = agendado_d
+            partes["Salário"] = salario
+            partes["Outras entradas"] = base.extras if contar_extras else 0
+            partes["Já agendado para entrar"] = agendado_r
+            partes["Contas fixas"] = fixas.total_mes(ano, mes)
+            partes["Parcelas"] = agendado_d
             partes["Gastos do dia a dia"] = base.variaveis
-        if reserva:
-            partes["Cofrinhos"] = reserva
+        if not somar_cofrinhos:
+            reserva = 0
+            for c in cofrinhos.listar():
+                valor = cofrinhos.por_mes(c, hoje)
+                if valor and c.prazo and (ano, mes) <= tuple(map(int, c.prazo.split("-")[:2])):
+                    reserva += valor
+            if reserva:
+                partes["Guardar nos cofrinhos"] = reserva
         extra_entrada, extra_saida = _efeito_ajustes(ajustes, indice, base)
-        if extra_entrada or extra_saida:
-            partes["Simulação"] = extra_saida - extra_entrada
-        entradas = partes["Entradas previstas"] + extra_entrada
-        saidas = (
-            partes.get("Faturas do cartão", 0)
-            + partes["Contas fixas a pagar"]
-            + partes["Parcelas e agendados"]
-            + partes["Gastos do dia a dia"]
-            + reserva
-            + extra_saida
-        )
+        if extra_entrada:
+            partes["Simulação (entra)"] = extra_entrada
+        if extra_saida:
+            partes["Simulação (sai)"] = extra_saida
+        entradas = sum(v for k, v in partes.items() if k in ENTRADAS)
+        saidas = sum(v for k, v in partes.items() if k not in ENTRADAS)
+        inicio_mes = saldo
         saldo += entradas - saidas
-        previstos.append(MesPrevisto(ano, mes, entradas, saidas, saldo, partes))
+        previstos.append(MesPrevisto(ano, mes, entradas, saidas, saldo, partes, inicio_mes))
     return previstos
 
+
+ENTRADAS = {"Salário", "Outras entradas", "Já agendado para entrar", "Simulação (entra)"}

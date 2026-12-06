@@ -125,7 +125,7 @@ def test_previsao_e_simulacao(con):
     assert simulado[1].saldo - simulado[0].saldo == 150000 + 50000 - 30000
     assert simulado[0].saldo == previsto[0].saldo
     RepositorioContasFixas(con).pagar(fixa, 2026, 12)
-    assert projetar(con, 0, hoje=date(2026, 12, 15))[0].partes["Contas fixas a pagar"] == 0
+    assert projetar(con, 0, hoje=date(2026, 12, 15))[0].partes["Contas fixas"] == 0
 
 
 @pytest.mark.parametrize(
@@ -200,3 +200,27 @@ def test_guardar_e_tirar_sem_mexer_na_conta(con):
     assert repo.guardado(caixinha.id) == 15000 and saldo_total(con) == 100000
     with pytest.raises(ErroValidacao):
         repo.movimentar(caixinha.id, banco.id, -50000, "2026-12-03", afeta_conta=False)
+
+
+def test_previsao_com_salario_ja_recebido_e_cofrinhos(con):
+    banco = RepositorioContas(con).salvar(Conta("Banco", saldo_inicial=0))
+    repo = RepositorioMovimentacoes(con)
+    for mes in (9, 10, 11):
+        repo.salvar(Movimentacao("receita", 300000, f"2026-{mes:02d}-05", banco.id, "", cat(con, "Salário")))
+        repo.salvar(Movimentacao("receita", 50000, f"2026-{mes:02d}-06", banco.id, "", cat(con, "Renda extra")))
+        repo.salvar(Movimentacao("despesa", 100000, f"2026-{mes:02d}-10", banco.id, "", cat(con, "Mercado")))
+    repo.salvar(Movimentacao("receita", 290000, "2026-12-05", banco.id, "", cat(con, "Salário")))
+    caixinha = RepositorioCofrinhos(con).salvar(Cofrinho("Reserva", 1000000, "2027-12-01"))
+    RepositorioCofrinhos(con).movimentar(caixinha.id, banco.id, 200000, "2026-12-06")
+    hoje = date(2026, 12, 7)
+    base = base_mensal(con, hoje)
+    assert (base.salario, base.extras) == (300000, 50000)
+    p = projetar(con, 1, hoje=hoje)
+    assert p[0].partes["Salário"] == 0
+    assert p[0].inicio == 3 * 250000 + 290000
+    assert p[1].partes["Salário"] == 300000 and p[1].partes["Outras entradas"] == 0
+    so_contas = projetar(con, 1, hoje=hoje, somar_cofrinhos=False)
+    assert so_contas[0].inicio == p[0].inicio - 200000
+    assert "Guardar nos cofrinhos" in so_contas[1].partes
+    com_extras = projetar(con, 1, hoje=hoje, contar_extras=True, renda=400000)
+    assert com_extras[1].partes["Salário"] == 400000 and com_extras[1].partes["Outras entradas"] == 50000
