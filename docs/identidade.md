@@ -8,7 +8,7 @@ Nunito, nos pesos 400, 600, 700 e 800, em `src/assets/fonts`. Como o Flet regist
 
 ## Estilo das telas
 
-Visual pastel e divertido, com cantos bem arredondados, cards brancos sobre fundo creme e destaques em tons pastel. Tem modo claro e escuro: segue o sistema e pode ser trocado pelo botão no menu lateral. A escolha fica salva.
+Visual pastel e divertido, com cantos bem arredondados, cards em branco quente sobre fundo creme e destaques em tons pastel. Tem modo claro e escuro: segue o sistema e pode ser trocado pelo botão no menu lateral. A escolha fica salva.
 
 As cores ficam em `src/oinc/telas/tema.py`, como papéis do tema (primary, secondary, error...). Assim cada tela usa o papel e a cor certa aparece nos dois modos.
 
@@ -21,7 +21,7 @@ As cores ficam em `src/oinc/telas/tema.py`, como papéis do tema (primary, secon
 | error | `#D2553F` | `#F59A85` | Valores que saem |
 | error_container | `#FFDCCF` | `#4A2A22` | Card de saídas |
 | tertiary | `#B8860B` | `#F2C14E` | Cofrinhos e metas |
-| surface | `#FFF2E8` | `#1C1519` | Fundo |
+| surface | `#F6ECE6` | `#1C1519` | Fundo |
 | on_surface | `#3B2232` | `#F6E9EE` | Texto |
 
 As categorias usam tons pastel médios (lilás, laranja, azul, menta, coral...) e cada uma tem um ícone.
