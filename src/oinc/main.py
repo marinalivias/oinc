@@ -1,4 +1,5 @@
 import asyncio
+import math
 import os
 import time
 from datetime import date
@@ -17,8 +18,8 @@ from oinc.telas.inicio import TelaInicio
 from oinc.telas.movimentacoes import TelaMovimentacoes
 from oinc.telas.mais import TelaMais
 from oinc.telas.planejamento import TelaPlanejamento
-from oinc.telas.troca import abrir_troca
-from oinc.telas.tema import FONTES, tema_claro, tema_escuro
+from oinc.telas.troca import TelaDados
+from oinc.telas.tema import FONTE_SEMI, FONTES, FUNDO_CLARO, FUNDO_ESCURO, tema_claro, tema_escuro
 
 ASSETS = str(Path(__file__).resolve().parent / "assets")
 
@@ -31,6 +32,7 @@ DESTINOS = [
     ("Cofrinhos", ft.Icons.SAVINGS_OUTLINED, ft.Icons.SAVINGS_ROUNDED),
     ("Contas", ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED, ft.Icons.ACCOUNT_BALANCE_WALLET_ROUNDED),
     ("Categorias", ft.Icons.SELL_OUTLINED, ft.Icons.SELL_ROUNDED),
+    ("Dados", ft.Icons.LOCK_OUTLINE_ROUNDED, ft.Icons.LOCK_ROUNDED),
 ]
 
 DURACAO = int(os.getenv("OINC_DURACAO", "260"))
@@ -45,6 +47,7 @@ DETALHES = [
     "Metas e dinheiro guardado",
     "Saldo de cada conta",
     "Onde o dinheiro vai",
+    "Exportar, importar extratos e boletos",
 ]
 
 CURTOS = {"Lançamentos": "Extrato"}
@@ -177,8 +180,8 @@ async def main(page: ft.Page):
         marcar_navegacao(indice)
         mostrar(indice, forcar)
 
-    def abrir_dados() -> None:
-        abrir_troca(page, con, lambda: mostrar(atual["indice"], forcar=True))
+    def tema_atual() -> tuple[str, str]:
+        return ("Modo claro", ft.Icons.LIGHT_MODE_ROUNDED) if escuro() else ("Modo escuro", ft.Icons.DARK_MODE_ROUNDED)
 
     def abrir_mes(ano: int, mes: int) -> None:
         inicio.seletor.definir(ano, mes)
@@ -200,6 +203,7 @@ async def main(page: ft.Page):
         TelaCofrinhos(page, con),
         TelaContas(page, con, abrir_lancamentos, ir_para),
         TelaCategorias(page, con),
+        TelaDados(page, con, page.update),
     ]
     MAIS = len(telas)
     BARRA = [0, 1, 2, 5, MAIS]
@@ -207,8 +211,7 @@ async def main(page: ft.Page):
         TelaMais(
             [(DESTINOS[i][2], DESTINOS[i][0], DETALHES[i], lambda i=i: ir_para(DESTINOS[i][0])) for i in range(len(DESTINOS)) if i not in BARRA]
             + [
-                (ft.Icons.SYNC_ALT_ROUNDED, "Exportar e importar", "Leve seus dados entre o celular e o computador", abrir_dados),
-                (ft.Icons.CONTRAST_ROUNDED, "Modo claro ou escuro", "Troca as cores do app", lambda: alternar_tema(None)),
+                (lambda: tema_atual()[1], lambda: tema_atual()[0], "Troca as cores do app", lambda: alternar_tema(None)),
             ]
         )
     )
@@ -263,17 +266,54 @@ async def main(page: ft.Page):
             return page.platform_brightness == ft.Brightness.DARK
         return page.theme_mode == ft.ThemeMode.DARK
 
-    botao_tema = ft.IconButton(tooltip="Alternar modo claro e escuro")
+    simbolo_tema = ft.Icon(ft.Icons.DARK_MODE_ROUNDED, size=22)
+    rotulo_tema = ft.Text(size=12, font_family=FONTE_SEMI, text_align=ft.TextAlign.CENTER)
+    giro = ft.Container(
+        simbolo_tema,
+        rotate=ft.Rotate(0),
+        animate_rotation=ft.Animation(ms(520), ft.AnimationCurve.EASE_OUT_BACK),
+    )
+    botao_tema = ft.Container(
+        ft.Column([giro, rotulo_tema], spacing=4, tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+        padding=ft.Padding.symmetric(vertical=8, horizontal=8),
+        border_radius=14,
+        ink=True,
+    )
 
     def icone_tema() -> None:
-        botao_tema.icon = ft.Icons.LIGHT_MODE_OUTLINED if escuro() else ft.Icons.DARK_MODE_OUTLINED
+        rotulo_tema.value, simbolo_tema.icon = tema_atual()
+
+    async def desvelar(veu: ft.Container) -> None:
+        await asyncio.sleep(0.04)
+        veu.opacity = 0
+        veu.update()
+        await asyncio.sleep(0.6 * FATOR)
+        if veu in raiz.controls:
+            raiz.controls.remove(veu)
+            page.update()
 
     def alternar_tema(_) -> None:
+        antigo = FUNDO_ESCURO if escuro() else FUNDO_CLARO
+        veu = ft.Container(
+            bgcolor=antigo,
+            opacity=0.92,
+            left=0,
+            right=0,
+            top=0,
+            bottom=0,
+            ignore_interactions=True,
+            animate_opacity=ft.Animation(ms(480), ft.AnimationCurve.EASE_IN_OUT),
+        )
+        raiz.controls.append(veu)
         novo = "claro" if escuro() else "escuro"
         page.theme_mode = MODOS[novo]
         preferencias.salvar("tema", novo)
+        giro.rotate = ft.Rotate(giro.rotate.angle + math.pi)
         icone_tema()
+        if atual["indice"] == MAIS:
+            telas[MAIS].recarregar()
         page.update()
+        page.run_task(desvelar, veu)
 
     botao_tema.on_click = alternar_tema
     icone_tema()
@@ -301,12 +341,8 @@ async def main(page: ft.Page):
             bgcolor=ft.Colors.SURFACE,
             indicator_color=ft.Colors.ON_SURFACE,
             trailing=ft.Container(
-                ft.Column(
-                    [ft.IconButton(ft.Icons.SYNC_ALT_ROUNDED, tooltip="Exportar e importar dados", on_click=lambda _: abrir_dados()), botao_tema],
-                    spacing=4,
-                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                ),
-                padding=ft.Padding.only(top=24),
+                botao_tema,
+                padding=ft.Padding.only(top=16, bottom=12),
             ),
             leading=ft.Container(
                 ft.Image(src="mascote.svg", width=56, height=56),

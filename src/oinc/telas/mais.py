@@ -9,7 +9,9 @@ class TelaMais(ft.Column):
         super().__init__(expand=True, spacing=12, scroll=ft.ScrollMode.AUTO)
         self.itens = itens
 
-    def linha(self, icone, nome: str, detalhe: str, acao) -> ft.Container:
+    def linha(self, icone, nome, detalhe: str, acao) -> ft.Container:
+        icone = icone() if callable(icone) else icone
+        nome = nome() if callable(nome) else nome
         return cartao(
             ft.Row(
                 [

@@ -208,6 +208,15 @@ def etiqueta(texto: str, cor: str) -> ft.Container:
     )
 
 
+def seletor_arquivos(page: ft.Page) -> ft.FilePicker:
+    seletor = next((s for s in page.services if isinstance(s, ft.FilePicker)), None)
+    if seletor is None:
+        seletor = ft.FilePicker()
+        page.services.append(seletor)
+        page.update()
+    return seletor
+
+
 ALTURA_FILTRO = 44
 
 

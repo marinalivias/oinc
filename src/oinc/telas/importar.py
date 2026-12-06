@@ -8,8 +8,7 @@ from oinc.importacao.leitores import info_fatura, ler_arquivo, texto_pdf
 from oinc.modelos import Conta
 from oinc.repositorios.categorias import RepositorioCategorias
 from oinc.repositorios.contas import RepositorioContas
-from oinc.telas.componentes import COR_DESPESA, COR_RECEITA, avisar, informar
-from oinc.telas.troca import seletor_arquivos
+from oinc.telas.componentes import COR_DESPESA, COR_RECEITA, avisar, informar, seletor_arquivos
 from oinc.telas.tema import FONTE_BOLD, FONTE_SEMI
 from oinc.util import formatar, formatar_data
 

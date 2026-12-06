@@ -20,7 +20,10 @@ Os dados ficam num banco SQLite no próprio computador. Não tem login, servidor
   - histórico de todos os meses
 - **Cartões:** fatura por fatura, com situação (aberta, fechada, paga, atrasada), compras e parcelas, gastos por categoria, limite usado e pagamento da fatura sem contar o gasto duas vezes
 - **Importar extrato:** lê o PDF do extrato do Nubank e do Mercado Pago e o PDF da fatura do cartão Nubank, reconhece transferências entre as suas contas, caixinhas e contas fixas, e não duplica se importar de novo
-- **Exportar e importar:** gera um arquivo com os dados do período que você escolher e junta esse arquivo em outro aparelho, sem duplicar e respeitando o que foi editado ou excluído do outro lado
+- **Dados:** tudo fica só no aparelho, sem internet nem nuvem. Nessa página você:
+  - exporta um arquivo com os dados do período que escolher e importa em outro aparelho, sem duplicar e respeitando o que foi editado ou excluído do outro lado
+  - importa extratos e faturas
+  - importa boletos em PDF: o app lê a linha digitável e abre o lançamento com valor, vencimento e quem cobra
 - **Celular:** a mesma tela adaptada para telas pequenas, com barra de navegação embaixo
 - **Cofrinhos:** metas com prazo, quanto guardar por mês, atualização do saldo com o rendimento, zerar quando quiser, guardar ou tirar sem mexer na conta e escolher se o cofrinho conta no saldo atual
 - **Tela inicial:**

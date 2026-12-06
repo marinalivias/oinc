@@ -4,6 +4,8 @@ ROSA = "#F4A9BB"
 ROSA_FORTE = "#D9577A"
 AMEIXA = "#3B2232"
 MOEDA = "#F2C14E"
+FUNDO_CLARO = "#FFF2E8"
+FUNDO_ESCURO = "#1C1519"
 RAIO = 18
 
 FONTE = "Nunito"
@@ -57,7 +59,7 @@ def tema_claro() -> ft.Theme:
             on_error="#FFFFFF",
             error_container="#FFDCCF",
             on_error_container="#8F4630",
-            surface="#FFF2E8",
+            surface=FUNDO_CLARO,
             on_surface=AMEIXA,
             on_surface_variant="#8B7380",
             surface_container_lowest="#FFFFFF",
@@ -94,7 +96,7 @@ def tema_escuro() -> ft.Theme:
             on_error="#3A140B",
             error_container="#4A2A22",
             on_error_container="#FFC2AE",
-            surface="#1C1519",
+            surface=FUNDO_ESCURO,
             on_surface="#F6E9EE",
             on_surface_variant="#B9A3AE",
             surface_container_lowest="#181216",
