@@ -69,6 +69,9 @@ def main(page: ft.Page):
     )
     page.add(raiz)
     page.update()
+    if not page.web:
+        page.window.visible = True
+        page.update()
     inicio_carga = time.monotonic()
 
     con = conectar()
@@ -85,32 +88,42 @@ def main(page: ft.Page):
         inicio.seletor.definir(ano, mes)
         ir_para("Início")
 
+    def abrir_lancamentos(conta_id: str) -> None:
+        lancamentos.filtro_conta.value = conta_id
+        lancamentos.busca.value = ""
+        ir_para("Lançamentos")
+
     inicio = TelaInicio(page, con, ir_para)
+    lancamentos = TelaMovimentacoes(page, con)
     telas = [
         inicio,
-        TelaMovimentacoes(page, con),
+        lancamentos,
         TelaCartoes(page, con),
         TelaPlanejamento(page, con),
         TelaGraficos(page, con, abrir_mes),
         TelaCofrinhos(page, con),
-        TelaContas(page, con),
+        TelaContas(page, con, abrir_lancamentos, ir_para),
         TelaCategorias(page, con),
     ]
     trilho = None
-    troca = ft.AnimatedSwitcher(
-        ft.Container(),
-        transition=ft.AnimatedSwitcherTransition.FADE,
-        duration=220,
-        reverse_duration=120,
-        switch_in_curve=ft.AnimationCurve.EASE_OUT,
-        expand=True,
-    )
+    troca = ft.Container(expand=True)
     area = ft.Container(troca, expand=True, padding=ft.Padding.only(left=20, right=24, top=18, bottom=16))
+    entrada_opacidade = ft.Animation(260, ft.AnimationCurve.EASE_OUT)
+    entrada_posicao = ft.Animation(340, ft.AnimationCurve.EASE_OUT_CUBIC)
 
     def mostrar(indice: int) -> None:
         tela = telas[indice]
         tela.recarregar()
-        troca.content = ft.Container(tela, expand=True, key=str(indice))
+        troca.animate_opacity = None
+        troca.animate_offset = None
+        troca.opacity = 0
+        troca.offset = ft.Offset(0, 0.025)
+        troca.content = tela
+        page.update()
+        troca.animate_opacity = entrada_opacidade
+        troca.animate_offset = entrada_posicao
+        troca.opacity = 1
+        troca.offset = ft.Offset(0, 0)
         page.update()
 
     def escuro() -> bool:
@@ -162,7 +175,7 @@ def main(page: ft.Page):
         )
         layout = ft.Row([trilho, area], expand=True, spacing=0)
     telas[0].recarregar()
-    troca.content = ft.Container(telas[0], expand=True, key="0")
+    troca.content = telas[0]
     time.sleep(max(0.0, 0.9 - (time.monotonic() - inicio_carga)))
     raiz.content = layout
     page.update()
@@ -172,7 +185,7 @@ def executar():
     if os.getenv("OINC_WEB"):
         ft.run(main, view=ft.AppView.WEB_BROWSER, port=int(os.getenv("OINC_PORTA", "8550")), assets_dir=ASSETS)
     else:
-        ft.run(main, assets_dir=ASSETS)
+        ft.run(main, view=ft.AppView.FLET_APP_HIDDEN, assets_dir=ASSETS)
 
 
 if __name__ == "__main__":

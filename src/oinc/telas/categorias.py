@@ -21,6 +21,7 @@ from oinc.telas.componentes import (
     bolinha,
     cartao,
     confirmar,
+    realce,
     data_amigavel,
     icone,
     titulo,
@@ -261,16 +262,15 @@ class TelaCategorias(ft.Column):
                     )
                 )
             linhas.append(ft.Row(chips, wrap=True, spacing=4, run_spacing=4))
-        return ft.Container(
+        return realce(ft.Container(
             ft.Column(linhas, spacing=8),
             padding=16,
             border_radius=RAIO,
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             on_click=lambda _: self.abrir_detalhe(categoria),
-            ink=True,
             col={"xs": 12, "sm": 6, "lg": 4, "xl": 3},
-        )
+        ))
 
     def abrir_detalhe(self, categoria: Categoria) -> None:
         self.detalhe = categoria

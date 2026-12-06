@@ -7,7 +7,7 @@ from oinc.erros import ErroValidacao
 from oinc.modelos import Cofrinho
 from oinc.repositorios.cofrinhos import RepositorioCofrinhos
 from oinc.repositorios.contas import RepositorioContas
-from oinc.telas.componentes import CORES, ICONES, CampoData, avisar, informar, bolinha, confirmar, icone, titulo, vazio
+from oinc.telas.componentes import CORES, ICONES, CampoData, avisar, informar, realce, bolinha, confirmar, icone, titulo, vazio
 from oinc.telas.tema import FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar, para_centavos, para_data
 
@@ -78,7 +78,7 @@ class TelaCofrinhos(ft.Column):
             rodape = f"Até {MESES[prazo.month - 1].lower()} de {prazo.year}: guarde {formatar(mensal or 0)} por mês"
         else:
             rodape = f"Faltam {formatar(c.meta - guardado)}"
-        return ft.Container(
+        return realce(ft.Container(
             ft.Column(
                 [
                     ft.Row(
@@ -129,7 +129,7 @@ class TelaCofrinhos(ft.Column):
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             col={"xs": 12, "md": 6, "xl": 4},
-        )
+        ))
 
     def movimentar(self, c: Cofrinho, sinal: int) -> None:
         contas = RepositorioContas(self.con).listar()

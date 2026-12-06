@@ -308,3 +308,18 @@ def texto_destacado(texto: str, destaque: str | None, cor: str | None, **kwargs)
         ],
         **kwargs,
     )
+
+
+def realce(container: ft.Container) -> ft.Container:
+    borda_normal = container.border
+    container.animate_scale = ft.Animation(180, ft.AnimationCurve.EASE_OUT)
+    container.animate = ft.Animation(180, ft.AnimationCurve.EASE_OUT)
+
+    def passar(e):
+        dentro = str(e.data).lower() == "true"
+        container.scale = 1.015 if dentro else 1
+        container.border = ft.Border.all(1.5, ft.Colors.PRIMARY) if dentro else borda_normal
+        container.update()
+
+    container.on_hover = passar
+    return container

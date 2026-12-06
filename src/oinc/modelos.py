@@ -33,6 +33,7 @@ class Conta:
     dia_fechamento: int | None = None
     dia_vencimento: int | None = None
     limite: int | None = None
+    cor: str | None = None
     id: str = field(default_factory=novo_id)
 
 

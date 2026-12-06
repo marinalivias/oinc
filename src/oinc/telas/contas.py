@@ -1,69 +1,330 @@
 import sqlite3
+from dataclasses import replace
+from datetime import date
 
 import flet as ft
-
-from oinc.telas.tema import FONTE_SEMI
+import flet_charts as fc
 
 from oinc.erros import ErroValidacao
-from oinc.modelos import TIPOS_CONTA, Conta
+from oinc.modelos import TIPOS_CONTA, Conta, Movimentacao
+from oinc.repositorios.cofrinhos import RepositorioCofrinhos
 from oinc.repositorios.contas import RepositorioContas
+from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
+from oinc.servicos.cartao import comprometido, divida
 from oinc.servicos.saldo import amanha, saldos_por_conta
-from oinc.telas.componentes import COR_DESPESA, avisar, confirmar, titulo, vazio
-from oinc.util import formatar, para_centavos
+from oinc.telas.componentes import (
+    COR_DESPESA,
+    COR_RECEITA,
+    CORES,
+    avisar,
+    bolinha,
+    cartao,
+    confirmar,
+    data_amigavel,
+    estilo_tooltip,
+    realce,
+    titulo,
+    tooltip_linhas,
+    vazio,
+)
+from oinc.telas.movimentacoes import FormularioMovimentacao
+from oinc.telas.tema import FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
+from oinc.util import MESES, formatar, intervalo_mes, para_centavos, somar_meses
 
 ICONES_CONTA = {
-    "corrente": ft.Icons.ACCOUNT_BALANCE,
-    "poupanca": ft.Icons.SAVINGS,
-    "dinheiro": ft.Icons.PAYMENTS,
-    "cartao": ft.Icons.CREDIT_CARD,
-    "investimento": ft.Icons.TRENDING_UP,
+    "corrente": "account_balance_rounded",
+    "poupanca": "savings_rounded",
+    "dinheiro": "payments_rounded",
+    "cartao": "credit_card_rounded",
+    "investimento": "trending_up_rounded",
 }
+COR_PADRAO = "#7DB4E6"
 
 
 class TelaContas(ft.Column):
-    def __init__(self, page: ft.Page, con: sqlite3.Connection):
-        super().__init__(expand=True, spacing=16)
+    def __init__(self, page: ft.Page, con: sqlite3.Connection, abrir_lancamentos=None, ir_para=None):
+        super().__init__(expand=True, spacing=14, scroll=ft.ScrollMode.AUTO)
         self._page = page
         self.con = con
         self.repo = RepositorioContas(con)
-        self.lista = ft.ListView(expand=True, spacing=2)
+        self.abrir_lancamentos = abrir_lancamentos
+        self.ir_para = ir_para
+        self.resumo = ft.ResponsiveRow(spacing=12, run_spacing=12)
+        self.grade = ft.ResponsiveRow(spacing=12, run_spacing=12)
+        self.cartoes = ft.ResponsiveRow(spacing=12, run_spacing=12)
+        self.titulo_cartoes = ft.Text("Cartões de crédito", size=16, font_family=FONTE_BOLD)
         self.controls = [
             ft.Row(
                 [
                     titulo("Contas"),
-                    ft.FilledButton("Nova conta", icon=ft.Icons.ADD, on_click=lambda _: self.abrir_formulario()),
+                    ft.Row(
+                        [
+                            ft.OutlinedButton("Transferir", icon=ft.Icons.SWAP_HORIZ_ROUNDED, on_click=lambda _: self.transferir()),
+                            ft.FilledButton("Nova conta", icon=ft.Icons.ADD, on_click=lambda _: self.abrir_formulario()),
+                        ],
+                        spacing=8,
+                    ),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
+            self.resumo,
+            self.grade,
+            self.titulo_cartoes,
+            self.cartoes,
             ft.Container(
                 ft.Row(
                     [
-                        ft.Icon(ft.Icons.LIGHTBULB_ROUNDED, color=ft.Colors.ON_PRIMARY_CONTAINER),
+                        ft.Icon(ft.Icons.LIGHTBULB_OUTLINE_ROUNDED, size=18, color=ft.Colors.ON_SURFACE_VARIANT),
                         ft.Text(
-                            "Contas são os lugares onde o seu dinheiro fica: a carteira, o banco, a poupança. "
-                            "Se você usa um lugar só, deixe só uma conta (pode renomear a Carteira para o nome do seu banco) "
-                            "e o app nem pergunta a conta nos lançamentos. Se usa mais de um, cada lançamento diz de onde o dinheiro saiu "
-                            "e aqui você vê quanto tem em cada lugar.\n"
-                            "Saldo inicial é quanto a conta tinha quando você começou a usar o app.",
-                            color=ft.Colors.ON_PRIMARY_CONTAINER,
+                            "Contas são os lugares onde o seu dinheiro fica: banco, carteira, poupança. Saldo inicial é quanto a conta tinha "
+                            "quando você começou a usar o app. Se usa um lugar só, deixe só uma conta e o app nem pergunta a conta nos lançamentos.",
+                            size=12,
+                            color=ft.Colors.ON_SURFACE_VARIANT,
                             expand=True,
                         ),
                     ],
                     vertical_alignment=ft.CrossAxisAlignment.START,
-                    spacing=12,
+                    spacing=10,
                 ),
-                bgcolor=ft.Colors.PRIMARY_CONTAINER,
-                border_radius=18,
-                padding=16,
+                padding=ft.Padding.symmetric(horizontal=4, vertical=8),
             ),
-            self.lista,
         ]
 
+    def atualizar(self, *_):
+        self.recarregar()
+        self._page.update()
+
+    def movimento_mes(self, ano: int, mes: int) -> dict[str, tuple[int, int]]:
+        inicio, fim = intervalo_mes(ano, mes)
+        resultado: dict[str, list[int]] = {}
+        for linha in self.con.execute(
+            "SELECT conta_id, conta_destino_id, tipo, valor FROM movimentacao WHERE excluido = 0 AND data >= ? AND data < ?",
+            (inicio, fim),
+        ).fetchall():
+            if linha["tipo"] == "receita":
+                resultado.setdefault(linha["conta_id"], [0, 0])[0] += linha["valor"]
+            elif linha["tipo"] == "despesa":
+                resultado.setdefault(linha["conta_id"], [0, 0])[1] += linha["valor"]
+            else:
+                resultado.setdefault(linha["conta_id"], [0, 0])[1] += linha["valor"]
+                resultado.setdefault(linha["conta_destino_id"], [0, 0])[0] += linha["valor"]
+        return {k: (v[0], v[1]) for k, v in resultado.items()}
+
+    def historico(self) -> list[tuple[str, dict[str, int]]]:
+        hoje = date.today()
+        pontos = []
+        for i in range(5, 0, -1):
+            ano, mes = somar_meses(hoje.year, hoje.month, -i + 1)
+            pontos.append((MESES[somar_meses(ano, mes, -1)[1] - 1][:3], saldos_por_conta(self.con, ate=f"{ano:04d}-{mes:02d}-01")))
+        pontos.append(("Hoje", saldos_por_conta(self.con, ate=amanha())))
+        return pontos
+
+    def recarregar(self) -> None:
+        todas = self.repo.listar()
+        contas = [c for c in todas if c.tipo != "cartao"]
+        cartoes = [c for c in todas if c.tipo == "cartao"]
+        saldos = saldos_por_conta(self.con, ate=amanha())
+        cofrinhos = RepositorioCofrinhos(self.con).total_guardado()
+        no_saldo = sum(saldos.get(c.id, 0) for c in contas)
+        a_pagar = sum(max(divida(self.con, c), 0) for c in cartoes)
+        patrimonio = no_saldo + cofrinhos - a_pagar
+
+        def numero(rotulo, valor, icone_, fundo, cor, ajuda):
+            return ft.Container(
+                ft.Column(
+                    [
+                        ft.Row([ft.Icon(icone_, size=18, color=cor), ft.Text(rotulo, color=cor, font_family=FONTE_SEMI)], spacing=6),
+                        ft.Text(formatar(valor), size=22, font_family=FONTE_BLACK),
+                        ft.Text(ajuda, size=11, color=cor),
+                    ],
+                    spacing=2,
+                ),
+                bgcolor=fundo,
+                border_radius=RAIO,
+                padding=16,
+                col={"xs": 6, "lg": 3},
+            )
+
+        self.resumo.controls = [
+            numero("Nas contas", no_saldo, ft.Icons.ACCOUNT_BALANCE_ROUNDED, ft.Colors.SECONDARY_CONTAINER, ft.Colors.ON_SECONDARY_CONTAINER, f"{len(contas)} conta(s)"),
+            numero("Nos cofrinhos", cofrinhos, ft.Icons.SAVINGS_ROUNDED, ft.Colors.TERTIARY_CONTAINER, ft.Colors.ON_TERTIARY_CONTAINER, "dinheiro guardado"),
+            numero("Cartão a pagar", a_pagar, ft.Icons.CREDIT_CARD_ROUNDED, ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER, "faturas em aberto"),
+            numero("Tudo somado", patrimonio, ft.Icons.DIAMOND_ROUNDED, ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER, "contas + cofrinhos - cartão"),
+        ]
+
+        hoje = date.today()
+        movimento = self.movimento_mes(hoje.year, hoje.month)
+        historico = self.historico()
+        self.grade.controls = [self.cartao_conta(c, saldos.get(c.id, 0), movimento.get(c.id, (0, 0)), historico, no_saldo) for c in contas] or [
+            cartao(vazio("Nenhuma conta cadastrada", "Crie uma conta para começar a registrar."))
+        ]
+        self.titulo_cartoes.visible = bool(cartoes)
+        self.cartoes.controls = [self.cartao_credito(c) for c in cartoes]
+
+    def cartao_conta(self, conta: Conta, saldo: int, movimento, historico, total: int) -> ft.Container:
+        cor = conta.cor or COR_PADRAO
+        entrou, saiu = movimento
+        valores = [(nome, s.get(conta.id, 0)) for nome, s in historico]
+        minimo = min(v for _, v in valores) / 100
+        maximo = max(v for _, v in valores) / 100
+        folga = max((maximo - minimo) * 0.2, 1)
+        grafico = fc.LineChart(
+            data_series=[
+                fc.LineChartData(
+                    points=[
+                        fc.LineChartDataPoint(i, round(v / 100, 2), tooltip=fc.LineChartDataPointTooltip(text=f"{nome}\n{formatar(v)}", text_style=estilo_tooltip()))
+                        for i, (nome, v) in enumerate(valores)
+                    ],
+                    curved=True,
+                    prevent_curve_over_shooting=True,
+                    color=cor,
+                    stroke_width=3,
+                    below_line_bgcolor=ft.Colors.with_opacity(0.15, cor),
+                    point=True,
+                )
+            ],
+            min_y=minimo - folga,
+            max_y=maximo + folga,
+            left_axis=fc.ChartAxis(show_labels=False, label_size=0),
+            bottom_axis=fc.ChartAxis(
+                labels=[fc.ChartAxisLabel(value=i, label=ft.Text(nome, size=10, color=ft.Colors.ON_SURFACE_VARIANT)) for i, (nome, _) in enumerate(valores)],
+                label_size=18,
+            ),
+            horizontal_grid_lines=None,
+            vertical_grid_lines=None,
+            tooltip=tooltip_linhas(),
+            interactive=True,
+            expand=True,
+        )
+        ultimos = RepositorioMovimentacoes(self.con)._listar("AND (m.conta_id = ? OR m.conta_destino_id = ?)", [conta.id, conta.id], 3)
+
+        def linha(m):
+            if m["tipo"] == "transferencia":
+                entrada = m["conta_destino_id"] == conta.id
+                valor, marca = (m["valor"] if entrada else -m["valor"]), bolinha("swap_horiz_rounded", ft.Colors.OUTLINE, 28)
+            else:
+                valor = m["valor"] if m["tipo"] == "receita" else -m["valor"]
+                marca = bolinha(m["categoria_icone"], m["categoria_cor"] or "#A8A0A6", 28)
+            return ft.Row(
+                [
+                    marca,
+                    ft.Text(m["descricao"] or m["categoria_nome"] or "Transferência", size=13, expand=True, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS),
+                    ft.Text(data_amigavel(m["data"]), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ft.Text(formatar(valor, sinal=True), size=13, font_family=FONTE_SEMI, color=COR_RECEITA if valor > 0 else COR_DESPESA),
+                ],
+                spacing=8,
+            )
+
+        parte = saldo / total if total > 0 and saldo > 0 else 0
+        acoes = [
+            ft.PopupMenuItem(content="Ver lançamentos", icon=ft.Icons.RECEIPT_LONG_ROUNDED, on_click=lambda _: self.abrir_lancamentos and self.abrir_lancamentos(conta.id)),
+            ft.PopupMenuItem(content="Transferir desta conta", icon=ft.Icons.SWAP_HORIZ_ROUNDED, on_click=lambda _: self.transferir(conta.id)),
+            ft.PopupMenuItem(content="Editar", icon=ft.Icons.EDIT, on_click=lambda _: self.abrir_formulario(conta)),
+            ft.PopupMenuItem(content="Excluir", icon=ft.Icons.DELETE, on_click=lambda _: self.excluir(conta)),
+        ]
+        return realce(
+            ft.Container(
+                ft.Column(
+                    [
+                        ft.Row(
+                            [
+                                bolinha(ICONES_CONTA.get(conta.tipo), cor, 46),
+                                ft.Column(
+                                    [
+                                        ft.Text(conta.nome, size=16, font_family=FONTE_BOLD),
+                                        ft.Text(TIPOS_CONTA[conta.tipo], size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                                    ],
+                                    spacing=0,
+                                    expand=True,
+                                ),
+                                ft.PopupMenuButton(items=acoes, icon=ft.Icons.MORE_VERT_ROUNDED),
+                            ],
+                            spacing=10,
+                        ),
+                        ft.Row(
+                            [
+                                ft.Text(formatar(saldo), size=26, font_family=FONTE_BLACK, color=COR_DESPESA if saldo < 0 else None),
+                                ft.Text(f"{parte * 100:.0f}% do seu dinheiro" if parte else "", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                            ],
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                            vertical_alignment=ft.CrossAxisAlignment.END,
+                        ),
+                        ft.ProgressBar(value=parte, color=cor, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, bar_height=6, border_radius=4),
+                        ft.Row(
+                            [
+                                ft.Row([ft.Icon(ft.Icons.SOUTH_WEST_ROUNDED, size=14, color=COR_RECEITA), ft.Text(f"Entrou {formatar(entrou)}", size=12)], spacing=4),
+                                ft.Row([ft.Icon(ft.Icons.NORTH_EAST_ROUNDED, size=14, color=COR_DESPESA), ft.Text(f"Saiu {formatar(saiu)}", size=12)], spacing=4),
+                                ft.Text("este mês", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                            ],
+                            spacing=12,
+                            wrap=True,
+                        ),
+                        ft.Container(grafico, height=110),
+                        ft.Divider(height=6),
+                        ft.Column([linha(m) for m in ultimos] or [ft.Text("Sem lançamentos ainda", size=12, color=ft.Colors.ON_SURFACE_VARIANT)], spacing=6),
+                    ],
+                    spacing=8,
+                ),
+                padding=18,
+                border_radius=RAIO,
+                bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+                border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                on_click=lambda _: self.abrir_lancamentos and self.abrir_lancamentos(conta.id),
+                tooltip="Clique para ver os lançamentos desta conta",
+                col={"xs": 12, "md": 6, "xl": 4},
+            )
+        )
+
+    def cartao_credito(self, c: Conta) -> ft.Container:
+        aberto = max(divida(self.con, c), 0)
+        usado = max(comprometido(self.con, c), 0)
+        linhas = [
+            ft.Row(
+                [
+                    bolinha("credit_card_rounded", c.cor or "#A89BE6", 40),
+                    ft.Column(
+                        [ft.Text(c.nome, font_family=FONTE_BOLD), ft.Text(f"Fecha dia {c.dia_fechamento}, vence dia {c.dia_vencimento}", size=12, color=ft.Colors.ON_SURFACE_VARIANT)],
+                        spacing=0,
+                        expand=True,
+                    ),
+                    ft.TextButton("Ver fatura", on_click=lambda _: self.ir_para and self.ir_para("Cartões")),
+                ],
+                spacing=10,
+            ),
+            ft.Row(
+                [ft.Text("A pagar", color=ft.Colors.ON_SURFACE_VARIANT), ft.Text(formatar(aberto), size=18, font_family=FONTE_BLACK, color=COR_DESPESA if aberto else None)],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
+        ]
+        if c.limite:
+            linhas += [
+                ft.ProgressBar(value=min(usado / c.limite, 1), color=COR_DESPESA if usado > c.limite * 0.8 else ft.Colors.PRIMARY, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, bar_height=8, border_radius=5),
+                ft.Text(f"Limite usado {formatar(usado)} de {formatar(c.limite)}", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+            ]
+        return cartao(ft.Column(linhas, spacing=8), col={"xs": 12, "md": 6, "xl": 4})
+
+    def transferir(self, de: str | None = None) -> None:
+        contas = [c for c in self.repo.listar() if c.tipo != "cartao"]
+        if len(contas) < 2:
+            avisar(self._page, "Para transferir, você precisa de pelo menos duas contas.", erro=True, titulo_aviso="Só tem uma conta")
+            return
+        origem = de or contas[0].id
+        destino = next(c.id for c in contas if c.id != origem)
+        FormularioMovimentacao(
+            self._page,
+            self.con,
+            self.atualizar,
+            inicial=Movimentacao("transferencia", 0, date.today().isoformat(), origem, conta_destino_id=destino),
+        ).abrir()
+
     def abrir_formulario(self, conta: Conta | None = None) -> None:
-        nome = ft.TextField(label="Nome", value=conta.nome if conta else "", autofocus=True)
+        if conta and conta.tipo == "cartao":
+            self.ir_para and self.ir_para("Cartões")
+            return
+        nome = ft.TextField(label="Nome", value=conta.nome if conta else "", hint_text="Nubank, Carteira, Poupança...", autofocus=True, expand=True)
         tipo = ft.Dropdown(
             label="Tipo",
-            options=[ft.DropdownOption(key=k, text=v) for k, v in TIPOS_CONTA.items()],
+            options=[ft.DropdownOption(key=k, text=v) for k, v in TIPOS_CONTA.items() if k != "cartao"],
             value=conta.tipo if conta else "corrente",
             expand=True,
         )
@@ -71,6 +332,15 @@ class TelaContas(ft.Column):
             label="Saldo inicial",
             prefix=ft.Text("R$ "),
             value=formatar(conta.saldo_inicial).replace("R$ ", "") if conta else "0,00",
+            helper="Quanto tinha quando começou a usar o app",
+            expand=True,
+        )
+        cores = {COR_PADRAO: "Azul", **CORES}
+        cor = ft.Dropdown(
+            label="Cor",
+            options=[ft.DropdownOption(key=k, text=v, leading_icon=ft.Icon(ft.Icons.CIRCLE, color=k)) for k, v in cores.items()],
+            value=(conta.cor if conta and conta.cor in cores else COR_PADRAO),
+            expand=True,
         )
 
         def salvar(_):
@@ -80,22 +350,21 @@ class TelaContas(ft.Column):
                 saldo.error = "Valor inválido"
                 dialogo.update()
                 return
-            nova = Conta(nome=nome.value, tipo=tipo.value, saldo_inicial=valor)
-            if conta:
-                nova.id = conta.id
+            nova = replace(conta, nome=nome.value, tipo=tipo.value, saldo_inicial=valor, cor=cor.value) if conta else Conta(
+                nome=nome.value, tipo=tipo.value, saldo_inicial=valor, cor=cor.value
+            )
             try:
                 self.repo.salvar(nova)
             except ErroValidacao as erro:
                 avisar(self._page, str(erro), erro=True)
                 return
             self._page.pop_dialog()
-            self.recarregar()
-            self.update()
+            self.atualizar()
 
         dialogo = ft.AlertDialog(
             modal=True,
             title=ft.Text("Editar conta" if conta else "Nova conta"),
-            content=ft.Container(ft.Column([nome, ft.Row([tipo]), saldo], tight=True, spacing=14), width=400),
+            content=ft.Container(ft.Column([ft.Row([nome]), ft.Row([tipo, cor]), ft.Row([saldo])], tight=True, spacing=14), width=460),
             actions=[
                 ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()),
                 ft.FilledButton("Salvar", on_click=salvar),
@@ -110,33 +379,6 @@ class TelaContas(ft.Column):
             except ErroValidacao as erro:
                 avisar(self._page, str(erro), erro=True)
                 return
-            self.recarregar()
-            self.update()
+            self.atualizar()
 
         confirmar(self._page, "Excluir conta", f"Deseja excluir a conta {conta.nome}?", executar)
-
-    def item(self, conta: Conta, saldo: int) -> ft.ListTile:
-        return ft.ListTile(
-            leading=ft.Icon(ICONES_CONTA[conta.tipo]),
-            title=ft.Text(conta.nome),
-            subtitle=ft.Text(f"{TIPOS_CONTA[conta.tipo]}   Saldo inicial {formatar(conta.saldo_inicial)}"),
-            trailing=ft.Row(
-                [
-                    ft.Text(formatar(saldo), size=15, font_family=FONTE_SEMI, color=COR_DESPESA if saldo < 0 else None),
-                    ft.PopupMenuButton(
-                        items=[
-                            ft.PopupMenuItem(content="Editar", icon=ft.Icons.EDIT, on_click=lambda _: self.abrir_formulario(conta)),
-                            ft.PopupMenuItem(content="Excluir", icon=ft.Icons.DELETE, on_click=lambda _: self.excluir(conta)),
-                        ]
-                    ),
-                ],
-                tight=True,
-            ),
-            on_click=lambda _: self.abrir_formulario(conta),
-        )
-
-    def recarregar(self) -> None:
-        saldos = saldos_por_conta(self.con, ate=amanha())
-        self.lista.controls = [self.item(c, saldos.get(c.id, 0)) for c in self.repo.listar()] or [
-            vazio("Nenhuma conta cadastrada", "Crie uma conta para começar a registrar.")
-        ]

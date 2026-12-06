@@ -124,6 +124,9 @@ MIGRACOES = [
     """
     ALTER TABLE cofrinho_movimento ADD COLUMN afeta_conta INTEGER NOT NULL DEFAULT 1;
     """,
+    """
+    ALTER TABLE conta ADD COLUMN cor TEXT;
+    """,
 ]
 
 
