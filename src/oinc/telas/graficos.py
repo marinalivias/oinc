@@ -55,8 +55,8 @@ class TelaGraficos(ft.Column):
             ),
             ft.ResponsiveRow(
                 [
-                    cartao(ft.Column([subtitulo("Gastos por categoria no ano"), self.categorias], spacing=10), col={"md": 7}),
-                    cartao(ft.Column([subtitulo("Como você pagou"), self.metodos], spacing=10), col={"md": 5}),
+                    cartao(ft.Column([subtitulo("Gastos por categoria no ano"), self.categorias], spacing=10, scroll=ft.ScrollMode.AUTO), height=440, col={"md": 6}),
+                    cartao(ft.Column([subtitulo("Como você pagou"), self.metodos], spacing=10), height=440, col={"md": 6}),
                 ],
                 spacing=12,
                 run_spacing=12,
@@ -104,6 +104,7 @@ class TelaGraficos(ft.Column):
                 bgcolor=fundo,
                 border_radius=RAIO,
                 padding=16,
+                height=92,
                 col={"xs": 6, "md": 3},
             )
 

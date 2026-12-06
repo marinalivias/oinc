@@ -41,6 +41,10 @@ from oinc.telas.movimentacoes import BarraRapida, FormularioMovimentacao
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar, formatar_data, para_centavos
 
+ALTURA_TOPO = 330
+ALTURA_VALOR = 92
+ALTURA_GRAFICOS = 380
+
 DIAS_SEMANA = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
 
 ESTILO_DICA = {
@@ -388,7 +392,7 @@ class TelaInicio(ft.Column):
                     ft.Text(formatar(atual), size=32, font_family=FONTE_BLACK),
                     self.detalhe_contas(),
                     self.aviso_cartao(),
-                    ft.Container(grafico, height=110),
+                    ft.Container(grafico, expand=True),
                     ft.Row(
                         [
                             ft.Text(rotulo_inicio, size=12, color=ft.Colors.ON_PRIMARY_CONTAINER),
@@ -400,8 +404,9 @@ class TelaInicio(ft.Column):
                 spacing=4,
             ),
             bgcolor=ft.Colors.PRIMARY_CONTAINER,
-            border_radius=RAIO + 4,
+            border_radius=RAIO,
             padding=ft.Padding.only(left=18, right=18, top=16, bottom=12),
+            height=ALTURA_TOPO,
             col={"md": 8},
         )
 
@@ -479,6 +484,7 @@ class TelaInicio(ft.Column):
                 alignment=ft.MainAxisAlignment.CENTER,
                 spacing=6,
             ),
+            height=ALTURA_TOPO,
             col={"md": 4},
         )
 
@@ -493,9 +499,11 @@ class TelaInicio(ft.Column):
                     spacing=4,
                 ),
                 bgcolor=fundo,
-                border=borda,
+                border=borda or ft.Border.all(1.5, ft.Colors.TRANSPARENT),
                 border_radius=RAIO,
                 padding=16,
+                height=ALTURA_VALOR,
+                alignment=ft.Alignment.CENTER_LEFT,
                 col={"xs": 12, "sm": 4},
             )
 
@@ -613,7 +621,7 @@ class TelaInicio(ft.Column):
             ],
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         )
-        return cartao(ft.Column([cabecalho, corpo], spacing=10), col={"md": 7})
+        return cartao(ft.Column([cabecalho, corpo], spacing=10, scroll=ft.ScrollMode.AUTO), height=ALTURA_GRAFICOS, col={"md": 6})
 
     def cartao_dias(self, ano: int, mes: int, dias_no_mes: int) -> ft.Container:
         por_dia = gastos_por_dia(self.con, ano, mes)
@@ -658,7 +666,7 @@ class TelaInicio(ft.Column):
             )
             corpo = ft.Column(
                 [
-                    ft.Container(grafico, height=200),
+                    ft.Container(grafico, height=ALTURA_GRAFICOS - 110),
                     ft.Text(
                         f"Dia mais caro: {maior_dia}, com {formatar(por_dia[maior_dia])}",
                         size=12,
@@ -667,7 +675,7 @@ class TelaInicio(ft.Column):
                 ],
                 spacing=4,
             )
-        return cartao(ft.Column([subtitulo("Gastos por dia"), corpo], spacing=10), col={"md": 5})
+        return cartao(ft.Column([subtitulo("Gastos por dia"), corpo], spacing=10), height=ALTURA_GRAFICOS, col={"md": 6})
 
     def cartao_meses(self, ano: int) -> ft.Container:
         por_mes = gastos_por_mes(self.con, ano)
@@ -711,7 +719,7 @@ class TelaInicio(ft.Column):
             )
             corpo = ft.Column(
                 [
-                    ft.Container(grafico, height=200),
+                    ft.Container(grafico, height=ALTURA_GRAFICOS - 110),
                     ft.Text(
                         f"Mês mais caro: {MESES[maior_mes - 1].lower()}, com {formatar(por_mes[maior_mes])}. Média de {formatar(media)} por mês.",
                         size=12,
@@ -720,7 +728,7 @@ class TelaInicio(ft.Column):
                 ],
                 spacing=4,
             )
-        return cartao(ft.Column([subtitulo("Gastos por mês"), corpo], spacing=10), col={"md": 5})
+        return cartao(ft.Column([subtitulo("Gastos por mês"), corpo], spacing=10), height=ALTURA_GRAFICOS, col={"md": 6})
 
     def preencher_fixas(self, ano: int, mes: int) -> None:
         repo = RepositorioContasFixas(self.con)

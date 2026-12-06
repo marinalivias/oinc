@@ -261,6 +261,7 @@ class TelaContas(ft.Column):
                 border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
                 on_click=lambda _: self.abrir_lancamentos and self.abrir_lancamentos(conta.id),
                 tooltip="Clique para ver os lançamentos desta conta",
+                height=470,
                 col={"xs": 12, "md": 6, "xl": 4},
             )
         )
@@ -291,7 +292,7 @@ class TelaContas(ft.Column):
                 ft.ProgressBar(value=min(usado / c.limite, 1), color=COR_DESPESA if usado > c.limite * 0.8 else ft.Colors.PRIMARY, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, bar_height=8, border_radius=5),
                 ft.Text(f"Limite usado {formatar(usado)} de {formatar(c.limite)}", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             ]
-        return cartao(ft.Column(linhas, spacing=8), col={"xs": 12, "md": 6, "xl": 4})
+        return cartao(ft.Column(linhas, spacing=8), height=170, col={"xs": 12, "md": 6, "xl": 4})
 
     def transferir(self, de: str | None = None) -> None:
         contas = [c for c in self.repo.listar() if c.tipo != "cartao"]

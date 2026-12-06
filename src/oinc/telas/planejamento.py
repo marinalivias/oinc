@@ -216,6 +216,7 @@ class TelaPlanejamento(ft.Column):
                     ],
                     spacing=2,
                 ),
+                height=100,
                 col={"xs": 6, "md": 3},
             )
 

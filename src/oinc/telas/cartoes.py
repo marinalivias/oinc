@@ -174,6 +174,7 @@ class TelaCartoes(ft.Column):
             bgcolor=ft.Colors.PRIMARY_CONTAINER,
             border_radius=RAIO + 4,
             padding=18,
+            height=290,
             col={"md": 7},
         )
         divida = servico.divida(self.con, c)
@@ -206,7 +207,7 @@ class TelaCartoes(ft.Column):
             self.info(ft.Icons.ACCOUNT_BALANCE_WALLET_ROUNDED, "Em aberto hoje", formatar(max(divida, 0))),
             self.info(ft.Icons.SCHEDULE_ROUNDED, "Parcelas futuras", formatar(max(compromisso - divida, 0))),
         ]
-        return ft.ResponsiveRow([principal, cartao(ft.Column(lado, spacing=8), col={"md": 5})], spacing=12, run_spacing=12)
+        return ft.ResponsiveRow([principal, cartao(ft.Column(lado, spacing=8), height=290, col={"md": 5})], spacing=12, run_spacing=12)
 
     @staticmethod
     def info(icone_, rotulo, valor):

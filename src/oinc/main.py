@@ -31,11 +31,12 @@ DESTINOS = [
 ]
 
 DURACAO = int(os.getenv("OINC_DURACAO", "380"))
+FATOR = DURACAO / 380
 
 MODOS = {"claro": ft.ThemeMode.LIGHT, "escuro": ft.ThemeMode.DARK}
 
 
-def main(page: ft.Page):
+async def main(page: ft.Page):
     page.title = "Oinc"
     if not page.web:
         page.window.icon = str(Path(ASSETS) / "icon.png")
@@ -47,36 +48,63 @@ def main(page: ft.Page):
     page.theme_mode = MODOS.get(preferencias.ler().get("tema"), ft.ThemeMode.SYSTEM)
     page.padding = 0
 
+    def bolha(tamanho: int, cor, atraso_ms: int) -> ft.Container:
+        return ft.Container(
+            width=tamanho,
+            height=tamanho,
+            border_radius=tamanho,
+            bgcolor=cor,
+            scale=0.2,
+            opacity=0,
+            animate_scale=ft.Animation(int((900 + atraso_ms) * FATOR), ft.AnimationCurve.EASE_OUT_CUBIC),
+            animate_opacity=ft.Animation(int((600 + atraso_ms) * FATOR), ft.AnimationCurve.EASE_OUT),
+        )
+
+    bolha_grande = bolha(1100, ft.Colors.with_opacity(0.10, ft.Colors.PRIMARY), 200)
+    bolha_media = bolha(640, ft.Colors.with_opacity(0.14, ft.Colors.PRIMARY), 100)
+    bolha_pequena = bolha(320, ft.Colors.with_opacity(0.18, ft.Colors.PRIMARY), 0)
     logo = ft.Container(
         ft.Column(
             [
-                ft.Image(src="icone.svg", width=112, height=112),
-                ft.Text("oinc", size=44, font_family=FONTE_BLACK, color=ft.Colors.PRIMARY),
+                ft.Image(src="icone.svg", width=120, height=120),
+                ft.Text("oinc", size=46, font_family=FONTE_BLACK, color=ft.Colors.PRIMARY),
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=0,
         ),
-        scale=0.82,
+        scale=0.6,
         opacity=0,
-        animate_scale=ft.Animation(520, ft.AnimationCurve.EASE_OUT_BACK),
-        animate_opacity=ft.Animation(320, ft.AnimationCurve.EASE_OUT),
+        animate_scale=ft.Animation(int((650) * FATOR), ft.AnimationCurve.EASE_OUT_BACK),
+        animate_opacity=ft.Animation(int((400) * FATOR), ft.AnimationCurve.EASE_OUT),
     )
     barra = ft.Container(
         ft.ProgressBar(width=120, bar_height=4, color=ft.Colors.PRIMARY, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, border_radius=4),
         opacity=0,
-        animate_opacity=ft.Animation(400, ft.AnimationCurve.EASE_OUT),
-        padding=ft.Padding.only(top=18),
+        animate_opacity=ft.Animation(int((400) * FATOR), ft.AnimationCurve.EASE_OUT),
+        padding=ft.Padding.only(top=20),
     )
+
+    def centro(controle):
+        return ft.Container(controle, alignment=ft.Alignment.CENTER, expand=True)
+
     carregando = ft.Container(
-        ft.Column([logo, barra], horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.CENTER, spacing=0),
-        alignment=ft.Alignment.CENTER,
+        ft.Stack(
+            [
+                centro(bolha_grande),
+                centro(bolha_media),
+                centro(bolha_pequena),
+                centro(ft.Column([logo, barra], horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.CENTER, spacing=0)),
+            ],
+            expand=True,
+        ),
         expand=True,
         bgcolor=ft.Colors.SURFACE,
+        clip_behavior=ft.ClipBehavior.HARD_EDGE,
     )
     raiz = ft.AnimatedSwitcher(
         carregando,
         transition=ft.AnimatedSwitcherTransition.FADE,
-        duration=380,
+        duration=int(450 * FATOR),
         switch_in_curve=ft.AnimationCurve.EASE_OUT,
         expand=True,
     )
@@ -85,9 +113,16 @@ def main(page: ft.Page):
     if not page.web:
         page.window.visible = True
         page.update()
-    time.sleep(0.05)
+    await asyncio.sleep(0.06 * FATOR)
+    for b in (bolha_pequena, bolha_media, bolha_grande):
+        b.scale = 1
+        b.opacity = 1
+    page.update()
+    await asyncio.sleep(0.28 * FATOR)
     logo.scale = 1
     logo.opacity = 1
+    page.update()
+    await asyncio.sleep(0.25 * FATOR)
     barra.opacity = 1
     page.update()
     inicio_carga = time.monotonic()
@@ -226,7 +261,7 @@ def main(page: ft.Page):
     filhos_iniciais = preparar_cascata(telas[0])
     conteudo_inicial = ft.Container(telas[0], expand=True, key="tela-0")
     troca.content = conteudo_inicial
-    time.sleep(max(0.0, 0.7 - (time.monotonic() - inicio_carga)))
+    await asyncio.sleep(max(0.0, 0.6 * FATOR - (time.monotonic() - inicio_carga)))
     raiz.content = layout
     page.update()
     page.run_task(cascata, conteudo_inicial, filhos_iniciais)

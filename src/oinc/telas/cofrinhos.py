@@ -128,6 +128,7 @@ class TelaCofrinhos(ft.Column):
             border_radius=RAIO,
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            height=236,
             col={"xs": 12, "md": 6, "xl": 4},
         ))
 

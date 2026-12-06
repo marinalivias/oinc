@@ -261,7 +261,7 @@ class TelaCategorias(ft.Column):
                         padding=ft.Padding.symmetric(horizontal=8, vertical=3),
                     )
                 )
-            linhas.append(ft.Row(chips, wrap=True, spacing=4, run_spacing=4))
+            linhas.append(ft.Row(chips, spacing=4, scroll=ft.ScrollMode.HIDDEN))
         return realce(ft.Container(
             ft.Column(linhas, spacing=8),
             padding=16,
@@ -269,6 +269,8 @@ class TelaCategorias(ft.Column):
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             on_click=lambda _: self.abrir_detalhe(categoria),
+            height=214,
+            clip_behavior=ft.ClipBehavior.HARD_EDGE,
             col={"xs": 12, "sm": 6, "lg": 4, "xl": 3},
         ))
 
@@ -329,6 +331,7 @@ class TelaCategorias(ft.Column):
                     [ft.Text(rotulo, size=12, color=ft.Colors.ON_SURFACE_VARIANT), ft.Text(valor, size=18, font_family=FONTE_BLACK, color=cor)],
                     spacing=2,
                 ),
+                height=86,
                 col={"xs": 6, "md": 3},
             )
 
@@ -349,6 +352,7 @@ class TelaCategorias(ft.Column):
             numeros.append(
                 cartao(
                     ft.TextButton("Definir limite", icon=ft.Icons.FLAG_ROUNDED, on_click=lambda _: self.abrir_formulario(categoria)),
+                    height=86,
                     col={"xs": 6, "md": 3},
                 )
             )

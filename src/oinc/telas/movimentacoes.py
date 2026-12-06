@@ -262,6 +262,8 @@ class BarraRapida(ft.Container):
         self.campo = ft.TextField(
             hint_text="Gastei quanto? Ex.: 4 vendinha",
             prefix_icon=ft.Icons.BOLT_ROUNDED,
+            text_vertical_align=ft.VerticalAlignment.CENTER,
+            content_padding=ft.Padding.symmetric(horizontal=14, vertical=18),
             border_radius=RAIO,
             filled=True,
             fill_color=ft.Colors.SURFACE_CONTAINER_LOW,
@@ -374,6 +376,7 @@ class TelaMovimentacoes(ft.Column):
         self.busca = ft.TextField(
             hint_text="Buscar em todos os meses (ex.: vendinha)",
             prefix_icon=ft.Icons.SEARCH_ROUNDED,
+            text_vertical_align=ft.VerticalAlignment.CENTER,
             border_radius=RAIO,
             dense=True,
             on_change=lambda _: self.atualizar(),
@@ -559,9 +562,20 @@ class TelaMovimentacoes(ft.Column):
                 bgcolor=fundo,
                 border_radius=RAIO,
                 padding=12,
+                height=74,
+                alignment=ft.Alignment.CENTER_LEFT,
                 expand=True,
             )
 
+        if termo:
+            terceiro = numero("Lançamentos", str(len(movs)), ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER)
+            quarto = numero("Média por gasto", formatar(despesas // len(gastos)) if gastos else formatar(0), ft.Colors.SURFACE_CONTAINER_HIGH, ft.Colors.ON_SURFACE_VARIANT)
+        else:
+            hoje_ = date.today()
+            atual = (self.seletor.ano, self.seletor.mes) == (hoje_.year, hoje_.month)
+            dias = hoje_.day if atual else calendar.monthrange(self.seletor.ano, self.seletor.mes)[1]
+            terceiro = numero("Sobrou", formatar(receitas - despesas, sinal=True), ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER)
+            quarto = numero("Média por dia", formatar(despesas // max(dias, 1)), ft.Colors.SURFACE_CONTAINER_HIGH, ft.Colors.ON_SURFACE_VARIANT)
         blocos = [
             ft.Row(
                 [
@@ -569,14 +583,9 @@ class TelaMovimentacoes(ft.Column):
                     numero("Saiu", formatar(despesas), ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER),
                 ],
                 spacing=10,
-            )
+            ),
+            ft.Row([terceiro, quarto], spacing=10),
         ]
-        if not termo:
-            blocos.append(
-                ft.Row(
-                    [numero("Sobrou", formatar(receitas - despesas, sinal=True), ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER)],
-                )
-            )
         if gastos:
             hoje = date.today()
             if termo:
@@ -609,7 +618,6 @@ class TelaMovimentacoes(ft.Column):
                     self.bloco(
                         "Em números",
                         [
-                            self.linha_info(ft.Icons.CALENDAR_TODAY_ROUNDED, "Média por dia", formatar(despesas // max(dias, 1))),
                             self.linha_info(ft.Icons.RECEIPT_ROUNDED, "Gastos lançados", str(len(gastos))),
                             self.linha_info(ft.Icons.TRENDING_UP_ROUNDED, "Maior gasto", f"{maior['descricao'] or maior['categoria_nome']}, {formatar(maior['valor'])}"),
                         ],
