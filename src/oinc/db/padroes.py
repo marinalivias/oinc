@@ -120,6 +120,23 @@ def _arrumar_antigas(con: sqlite3.Connection, momento: str) -> None:
         )
 
 
+PADRAO = "2000-01-01T00:00:00.000+00:00"
+
+
+def _envelhecer_padroes(con: sqlite3.Connection) -> None:
+    ids = [id_fixo("conta", "Carteira")]
+    for _, nome, _, _, filhas in CATEGORIAS:
+        ids.append(id_fixo("categoria", nome))
+        ids += [id_fixo("categoria", nome, filha) for filha, _ in filhas]
+    marcas = ", ".join("?" for _ in ids)
+    for tabela in ("conta", "categoria"):
+        con.execute(
+            f"UPDATE {tabela} SET criado_em = ?, atualizado_em = ? "
+            f"WHERE id IN ({marcas}) AND criado_em = atualizado_em AND atualizado_em > ?",
+            (PADRAO, PADRAO, *ids, PADRAO),
+        )
+
+
 def semear(con: sqlite3.Connection) -> None:
     momento = agora()
     sql = (
@@ -129,15 +146,16 @@ def semear(con: sqlite3.Connection) -> None:
     with con:
         for tipo, nome, cor, icone, filhas in CATEGORIAS:
             pai = id_fixo("categoria", nome)
-            con.execute(sql, (pai, nome, tipo, None, cor, icone, momento, momento))
+            con.execute(sql, (pai, nome, tipo, None, cor, icone, PADRAO, PADRAO))
             for filha, icone_filha in filhas:
                 con.execute(
                     sql,
-                    (id_fixo("categoria", nome, filha), filha, tipo, pai, cor, icone_filha, momento, momento),
+                    (id_fixo("categoria", nome, filha), filha, tipo, pai, cor, icone_filha, PADRAO, PADRAO),
                 )
         _arrumar_antigas(con, momento)
         con.execute(
             "INSERT OR IGNORE INTO conta (id, nome, tipo, saldo_inicial, criado_em, atualizado_em) "
             "VALUES (?, 'Carteira', 'dinheiro', 0, ?, ?)",
-            (id_fixo("conta", "Carteira"), momento, momento),
+            (id_fixo("conta", "Carteira"), PADRAO, PADRAO),
         )
+        _envelhecer_padroes(con)

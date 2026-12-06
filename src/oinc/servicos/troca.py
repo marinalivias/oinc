@@ -151,11 +151,16 @@ def _local_por_chave(con: sqlite3.Connection, tabela: str, chave, ids) -> str | 
     return None
 
 
-def _local_por_origem(con: sqlite3.Connection, tabela: str, origem: str | None) -> str | None:
-    if not origem or tabela not in REGISTROS:
+def _local_por_origem(con: sqlite3.Connection, tabela: str, linha: dict, bloqueados: set[str]) -> str | None:
+    if not linha.get("origem_id") or tabela != "movimentacao":
         return None
-    linha = con.execute(f"SELECT id FROM {tabela} WHERE origem_id = ?", (origem,)).fetchone()
-    return linha[0] if linha else None
+    for (candidato,) in con.execute(
+        "SELECT id FROM movimentacao WHERE origem_id = ? AND tipo = ? AND valor = ? AND data = ? AND excluido = 0",
+        (linha["origem_id"], linha.get("tipo"), linha.get("valor"), linha.get("data")),
+    ):
+        if candidato not in bloqueados:
+            return candidato
+    return None
 
 
 def importar(con: sqlite3.Connection, dados: dict) -> Resultado:
@@ -168,6 +173,7 @@ def importar(con: sqlite3.Connection, dados: dict) -> Resultado:
             linhas = dados["tabelas"].get(tabela) or []
             if tabela == "categoria":
                 linhas = sorted(linhas, key=lambda l: l.get("pai_id") is not None)
+            bloqueados = {l["id"] for l in linhas if isinstance(l, dict) and l.get("id")}
             for original in linhas:
                 if not isinstance(original, dict) or not original.get("id"):
                     continue
@@ -176,11 +182,14 @@ def importar(con: sqlite3.Connection, dados: dict) -> Resultado:
                     if linha.get(coluna):
                         linha[coluna] = ids[alvo].get(linha[coluna], linha[coluna])
                 existente = con.execute(f"SELECT id, atualizado_em FROM {tabela} WHERE id = ?", (linha["id"],)).fetchone()
-                if existente is None:
-                    local = _local_por_origem(con, tabela, linha.get("origem_id")) or _local_por_chave(
+                if existente is None and not linha.get("excluido"):
+                    local = _local_por_origem(con, tabela, linha, bloqueados) or _local_por_chave(
                         con, tabela, _chave_natural(tabela, linha, ids), ids
                     )
+                    if local in bloqueados:
+                        local = None
                     if local:
+                        bloqueados.add(local)
                         ids[tabela][linha["id"]] = local
                         linha["id"] = local
                         existente = con.execute(

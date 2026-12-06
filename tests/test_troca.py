@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 
 from oinc.db.conexao import conectar
-from oinc.modelos import Cofrinho, Conta, Movimentacao
+from oinc.modelos import Categoria, Cofrinho, Conta, Movimentacao
 from oinc.repositorios.categorias import RepositorioCategorias
 from oinc.repositorios.cofrinhos import RepositorioCofrinhos
 from oinc.repositorios.contas import RepositorioContas
@@ -155,3 +155,62 @@ def test_resumo_em_texto(con, celular):
     texto = troca.resumo(ida_e_volta(con, celular))
     assert "Lançamentos: 1 novo" in texto
     assert troca.resumo(ida_e_volta(con, celular)).startswith("Nada mudou")
+
+
+def carteira(con):
+    return next(c for c in RepositorioContas(con).listar() if c.tipo == "dinheiro" or c.nome == "Banco Rosa")
+
+
+def test_conta_padrao_renomeada_vence_aparelho_novo():
+    pc = conectar(":memory:")
+    conta = carteira(pc)
+    conta.nome, conta.tipo, conta.saldo_inicial = "Banco Rosa", "corrente", 50000
+    RepositorioContas(pc).salvar(conta)
+    gasto(pc, conta.id, 1200, "2026-03-02")
+    time.sleep(0.01)
+    celular = conectar(":memory:")
+    ida_e_volta(pc, celular)
+    nomes = [c.nome for c in RepositorioContas(celular).listar()]
+    assert "Banco Rosa" in nomes
+    assert "Carteira" not in nomes
+    assert RepositorioContas(celular).obter(conta.id).saldo_inicial == 50000
+
+
+def test_padrao_antigo_do_celular_e_consertado():
+    pc = conectar(":memory:")
+    conta = carteira(pc)
+    conta.nome = "Banco Rosa"
+    RepositorioContas(pc).salvar(conta)
+    time.sleep(0.01)
+    celular = conectar(":memory:")
+    depois = "2999-01-01T00:00:00.000+00:00"
+    celular.execute("UPDATE conta SET criado_em = ?, atualizado_em = ? WHERE id = ?", (depois, depois, conta.id))
+    celular.commit()
+    from oinc.db.padroes import semear
+
+    semear(celular)
+    ida_e_volta(pc, celular)
+    assert RepositorioContas(celular).obter(conta.id).nome == "Banco Rosa"
+
+
+def test_mesma_origem_com_valores_diferentes_nao_se_juntam():
+    pc = conectar(":memory:")
+    conta = RepositorioContas(pc).salvar(Conta(nome="Banco Rosa"))
+    gasto(pc, conta.id, 2798, "2026-03-03", "loja", origem="extrato|42")
+    RepositorioMovimentacoes(pc).salvar(
+        Movimentacao(tipo="receita", valor=1399, data="2026-03-17", conta_id=conta.id, descricao="loja", categoria_id=categoria(pc, "Estornos").id, origem_id="extrato|42")
+    )
+    celular = conectar(":memory:")
+    ida_e_volta(pc, celular)
+    valores = sorted(m.valor for m in RepositorioMovimentacoes(celular).listar())
+    assert valores == [1399, 2798]
+
+
+def test_categoria_excluida_no_arquivo_nao_apaga_a_ativa():
+    pc = conectar(":memory:")
+    repo = RepositorioCategorias(pc)
+    velha = repo.salvar(Categoria(nome="Mercado", pai_id=categoria(pc, "Alimentação").id))
+    repo.excluir(velha.id)
+    celular = conectar(":memory:")
+    ida_e_volta(pc, celular)
+    assert any(c.nome == "Mercado" for c in RepositorioCategorias(celular).listar())
