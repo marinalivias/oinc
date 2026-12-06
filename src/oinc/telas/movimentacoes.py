@@ -413,7 +413,7 @@ class TelaMovimentacoes(ft.Column):
                     titulo("Lançamentos"),
                     ft.Row(
                         [
-                            ft.OutlinedButton("Importar extrato", icon=ft.Icons.UPLOAD_FILE_ROUNDED, on_click=self.importar),
+                            ft.IconButton(ft.Icons.UPLOAD_FILE_ROUNDED, tooltip="Importar extrato", on_click=self.importar, style=ft.ButtonStyle(side=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT))),
                             ft.FilledButton("Novo", icon=ft.Icons.ADD, on_click=lambda _: self.abrir_formulario()),
                         ],
                         spacing=8,

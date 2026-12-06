@@ -6,6 +6,14 @@ Aplicativo de organização financeira pessoal feito em Python com Flet.
 
 Os dados ficam num banco SQLite no próprio computador. Não tem login, servidor nem integração com banco: os gastos são registrados manualmente e todos os cálculos são feitos localmente.
 
+<p align="center"><img src="docs/assets/demo.gif" alt="Demonstração do Oinc" width="900"></p>
+
+<p align="center">
+  <img src="docs/assets/celular-inicio.png" alt="Início no celular" width="240">
+  <img src="docs/assets/celular-extrato.png" alt="Extrato no celular" width="240">
+  <img src="docs/assets/celular-cofrinhos.png" alt="Cofrinhos no celular" width="240">
+</p>
+
 ## O que já tem
 
 - **Adição rápida:** escreva `4 vendinha`, `25 uber pix ontem`, `80 mercado 12/11`, `600 notebook 6x` ou `+1500 salário` e aperte Enter. O app aprende a categoria, a conta e o método pelo histórico.
@@ -60,6 +68,12 @@ Para abrir no navegador:
 OINC_WEB=1 .venv/bin/oinc
 ```
 
+Para gerar o APK ou o executável de Windows, rode a ação "Gerar instaladores" na aba Actions do GitHub. Localmente, com o Flutter instalado:
+
+```bash
+.venv/bin/flet build apk --exclude oinc.egg-info
+```
+
 Testes:
 
 ```bash
@@ -79,14 +93,10 @@ src/oinc/
   repositorios/   leitura e gravação no banco
   servicos/       cálculos (saldo, dicas, previsão, simulação, resumo anual)
   telas/          interface em Flet
-ferramentas/      script que gera os ícones
+ferramentas/      ícones, atalho no Linux e dados fictícios para demonstração
 tests/
 ```
 
 Mais detalhes em [docs/arquitetura.md](docs/arquitetura.md) e na [identidade visual](docs/identidade.md).
-
-## Próximos passos
-
-1. Gerar e publicar o APK para Android
 
 A fonte usada é a [Nunito](https://fonts.google.com/specimen/Nunito), sob a licença SIL Open Font License (`src/assets/fonts/OFL.txt`).
