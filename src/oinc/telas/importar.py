@@ -8,7 +8,7 @@ from oinc.importacao.leitores import info_fatura, ler_arquivo, texto_pdf
 from oinc.modelos import Conta
 from oinc.repositorios.categorias import RepositorioCategorias
 from oinc.repositorios.contas import RepositorioContas
-from oinc.telas.componentes import COR_DESPESA, COR_RECEITA, avisar, informar, seletor_arquivos
+from oinc.telas.componentes import compacto, janela_dialogo, COR_DESPESA, COR_RECEITA, avisar, informar, seletor_arquivos
 from oinc.telas.tema import FONTE_BOLD, FONTE_SEMI
 from oinc.util import formatar, formatar_data
 
@@ -106,10 +106,10 @@ def escolher_contas(page: ft.Page, con: sqlite3.Connection, lidos: dict, continu
         continuar(contas)
 
     page.show_dialog(
-        ft.AlertDialog(
+        janela_dialogo(
             modal=True,
             title=ft.Text("De qual conta é?"),
-            content=ft.Container(ft.Column(linhas, spacing=18, tight=True, scroll=ft.ScrollMode.AUTO), width=440),
+            content=ft.Container(ft.Column(linhas, spacing=18, tight=True, scroll=None if compacto() else ft.ScrollMode.AUTO), width=440),
             actions=[
                 ft.TextButton("Cancelar", on_click=lambda _: page.pop_dialog()),
                 ft.FilledButton("Continuar", on_click=confirmar),
@@ -280,7 +280,7 @@ def revisar_dialogo(page, con, importador, itens, nao_lidos, ao_terminar) -> Non
         ao_terminar()
 
     page.show_dialog(
-        ft.AlertDialog(
+        janela_dialogo(
             modal=True,
             title=ft.Text("Importar extratos"),
             content=ft.Container(ft.Column(conteudo, spacing=8, scroll=ft.ScrollMode.AUTO), width=720, height=480),

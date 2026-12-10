@@ -14,6 +14,8 @@ from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.cartao import comprometido, divida
 from oinc.servicos.saldo import amanha, saldos_por_conta
 from oinc.telas.componentes import (
+    janela_dialogo,
+    par,
     compacto,
     caixa_viva,
     ComoFunciona,
@@ -364,10 +366,10 @@ class TelaContas(ft.Column):
             self.atualizar()
             avisar(self._page, f"Conta {nova.nome} {'atualizada' if conta else 'criada'}")
 
-        dialogo = ft.AlertDialog(
+        dialogo = janela_dialogo(
             modal=True,
             title=ft.Text("Editar conta" if conta else "Nova conta"),
-            content=ft.Container(ft.Column([ft.Row([nome]), ft.Row([tipo, cor]), ft.Row([saldo]), ft.Row([rende])], tight=True, spacing=14), width=460),
+            content=ft.Container(ft.Column([ft.Row([nome]), par(tipo, cor), ft.Row([saldo]), ft.Row([rende])], tight=True, spacing=14), width=460),
             actions=[
                 ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()),
                 ft.FilledButton("Salvar", on_click=salvar),
@@ -419,7 +421,7 @@ class TelaContas(ft.Column):
                 avisar(self._page, f"Saldo de {conta.nome} ajustado em {formatar(diferenca)}")
 
         campo.on_submit = confirmar_saldo
-        dialogo = ft.AlertDialog(
+        dialogo = janela_dialogo(
             modal=True,
             title=ft.Text(f"Atualizar saldo de {conta.nome}"),
             content=ft.Container(campo, width=400),

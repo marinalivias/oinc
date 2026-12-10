@@ -11,6 +11,8 @@ from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.saldo import totais_categorias
 from oinc.telas.componentes import (
+    janela_dialogo,
+    par,
     compacto,
     estilo_segmentos,
     segmento,
@@ -159,11 +161,11 @@ class TelaCategorias(ft.Column):
             avisar(self._page, f"Categoria {nova.nome} {'atualizada' if categoria else 'criada'}")
 
         self._page.show_dialog(
-            ft.AlertDialog(
+            janela_dialogo(
                 modal=True,
                 title=ft.Text("Editar categoria" if categoria else "Nova categoria"),
                 content=ft.Container(
-                    ft.Column([nome, ft.Row([pai]), ft.Row([simbolo, cor]), limite], tight=True, spacing=14), width=460
+                    ft.Column([nome, ft.Row([pai]), par(simbolo, cor), limite], tight=True, spacing=14), width=460
                 ),
                 actions=[
                     ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()),
@@ -395,17 +397,26 @@ class TelaCategorias(ft.Column):
                 on_click=lambda _: FormularioMovimentacao(self._page, self.con, self.atualizar, mov_de(m)).abrir(),
             )
 
+        nome = ft.Row(
+            [
+                ft.IconButton(ft.Icons.ARROW_BACK_ROUNDED, tooltip="Voltar", on_click=self.fechar_detalhe),
+                bolinha(categoria.icone, categoria.cor, 46),
+                ft.Text(categoria.nome, size=24, font_family=FONTE_BLACK, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, expand=True),
+            ],
+            spacing=10,
+            expand=not compacto(),
+        )
+        botoes = ft.Row(
+            [
+                ft.OutlinedButton("Editar", icon=ft.Icons.EDIT_ROUNDED, on_click=lambda _: self.abrir_formulario(categoria)),
+                ft.FilledButton("Adicionar aqui", icon=ft.Icons.ADD, on_click=adicionar),
+            ],
+            spacing=8,
+            wrap=True,
+            run_spacing=8,
+        )
         return [
-            ft.Row(
-                [
-                    ft.IconButton(ft.Icons.ARROW_BACK_ROUNDED, tooltip="Voltar", on_click=self.fechar_detalhe),
-                    bolinha(categoria.icone, categoria.cor, 46),
-                    ft.Text(categoria.nome, size=24, font_family=FONTE_BLACK, expand=True),
-                    ft.OutlinedButton("Editar", icon=ft.Icons.EDIT_ROUNDED, on_click=lambda _: self.abrir_formulario(categoria)),
-                    ft.FilledButton("Adicionar aqui", icon=ft.Icons.ADD, on_click=adicionar),
-                ],
-                spacing=10,
-            ),
+            ft.Column([nome, botoes], spacing=10) if compacto() else ft.Row([nome, botoes], spacing=10),
             self.seletor,
             ft.ResponsiveRow(numeros, spacing=12, run_spacing=12),
             cartao(ft.Column([ft.Text("Últimos 6 meses", font_family=FONTE_BOLD, size=16), ft.Container(grafico, height=170)], spacing=8)),

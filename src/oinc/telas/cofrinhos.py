@@ -7,7 +7,7 @@ from oinc.erros import ErroValidacao
 from oinc.modelos import Cofrinho
 from oinc.repositorios.cofrinhos import RepositorioCofrinhos
 from oinc.repositorios.contas import RepositorioContas
-from oinc.telas.componentes import compacto, CORES, ICONES, CampoData, avisar, informar, realce, bolinha, confirmar, icone, titulo, vazio, ComoFunciona
+from oinc.telas.componentes import janela_dialogo, par, compacto, CORES, ICONES, CampoData, avisar, informar, realce, bolinha, confirmar, icone, titulo, vazio, ComoFunciona
 from oinc.telas.tema import FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar, para_centavos, para_data
 
@@ -185,10 +185,10 @@ class TelaCofrinhos(ft.Column):
                 avisar(self._page, f"{formatar(centavos)} {'guardado em' if sinal > 0 else 'tirado de'} {c.nome}")
             self.atualizar()
 
-        dialogo = ft.AlertDialog(
+        dialogo = janela_dialogo(
             modal=True,
             title=ft.Text(f"Guardar em {c.nome}" if sinal > 0 else f"Tirar de {c.nome}"),
-            content=ft.Container(ft.Column([ft.Row([valor, data]), mexer, linha_conta, explicacao], tight=True, spacing=14), width=460),
+            content=ft.Container(ft.Column([par(valor, data), mexer, linha_conta, explicacao], tight=True, spacing=14), width=460),
             actions=[
                 ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()),
                 ft.FilledButton("Confirmar", on_click=salvar),
@@ -217,7 +217,7 @@ class TelaCofrinhos(ft.Column):
             expand=True,
             visible=len(contas) > 1,
         )
-        rendeu = ft.Checkbox(label="A diferença é rendimento (entra como entrada do mês)", value=True)
+        rendeu = ft.Checkbox(label="A diferença é rendimento", value=True)
         explicacao = ft.Text(
             f"Hoje o app conta {formatar(guardado)} aqui. Se a caixinha rendeu, informe o saldo que aparece no banco: "
             "a diferença vira uma entrada de rendimento. Desmarque se for só um acerto de um valor que já existia antes de usar o app.",
@@ -239,10 +239,10 @@ class TelaCofrinhos(ft.Column):
                 avisar(self._page, f"{c.nome}: {formatar(diferenca, sinal=True)}" + (" de rendimento" if rendeu.value and diferenca > 0 else ""))
             self.atualizar()
 
-        dialogo = ft.AlertDialog(
+        dialogo = janela_dialogo(
             modal=True,
             title=ft.Text(f"Atualizar {c.nome}"),
-            content=ft.Container(ft.Column([explicacao, ft.Row([valor, data]), ft.Row([conta]), rendeu], tight=True, spacing=14), width=480),
+            content=ft.Container(ft.Column([explicacao, par(valor, data), ft.Row([conta]), rendeu], tight=True, spacing=14), width=480),
             actions=[
                 ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()),
                 ft.FilledButton("Salvar", on_click=salvar),
@@ -281,7 +281,7 @@ class TelaCofrinhos(ft.Column):
             self.atualizar()
 
         self._page.show_dialog(
-            ft.AlertDialog(
+            janela_dialogo(
                 modal=True,
                 icon=ft.Icon(ft.Icons.RESTART_ALT_ROUNDED, color=ft.Colors.PRIMARY, size=36),
                 title=ft.Text(f"Zerar {c.nome}?"),
@@ -379,11 +379,11 @@ class TelaCofrinhos(ft.Column):
             self.atualizar()
             avisar(self._page, f"Cofrinho {novo.nome} {'atualizado' if c else 'criado'}")
 
-        dialogo = ft.AlertDialog(
+        dialogo = janela_dialogo(
             modal=True,
             title=ft.Text("Editar cofrinho" if c else "Novo cofrinho"),
             content=ft.Container(
-                ft.Column([ft.Row([nome]), ft.Row([meta, prazo]), ft.Row([simbolo, cor]), no_saldo, explicacao_saldo], tight=True, spacing=14),
+                ft.Column([ft.Row([nome]), par(meta, prazo), par(simbolo, cor), no_saldo, explicacao_saldo], tight=True, spacing=14),
                 width=460,
             ),
             actions=[

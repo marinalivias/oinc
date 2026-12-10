@@ -9,6 +9,8 @@ from oinc.modelos import Conta
 from oinc.repositorios.contas import RepositorioContas
 from oinc.servicos import cartao as servico
 from oinc.telas.componentes import (
+    janela_dialogo,
+    par,
     compacto,
     caixa_viva,
     confirmar,
@@ -128,7 +130,7 @@ class TelaCartoes(ft.Column):
         if self.ano is None:
             self.ano, self.mes = self.fatura_inicial(c)
         f = servico.fatura(self.con, c, self.ano, self.mes)
-        self.rotulo.value = f.nome
+        self.rotulo.value = f"Fatura {MESES[f.mes - 1][:3].lower()}/{f.ano}" if compacto() else f.nome
         self.corpo.controls = [self.resumo(c, f), self.analise(c, f)]
 
     def resumo(self, c: Conta, f) -> ft.Control:
@@ -199,6 +201,8 @@ class TelaCartoes(ft.Column):
                         ft.Text(f"Disponível {formatar(max(c.limite - usado, 0))}", size=13, font_family=FONTE_SEMI, color=texto),
                     ],
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    wrap=True,
+                    run_spacing=2,
                 ),
                 ft.ProgressBar(
                     value=min(usado / c.limite, 1),
@@ -306,8 +310,8 @@ class TelaCartoes(ft.Column):
                         bolinha(m["categoria_icone"], m["categoria_cor"] or "#A8A0A6", 34),
                         ft.Column(
                             [
-                                ft.Row([ft.Text(m["descricao"], font_family=FONTE_SEMI)] + selos, spacing=6),
-                                ft.Text(f"{data_amigavel(m['data'])}, {m['categoria_nome'] or ''}", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                                ft.Row([ft.Text(m["descricao"], font_family=FONTE_SEMI, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, expand=True)] + selos, spacing=6),
+                                ft.Text(f"{data_amigavel(m['data'])}, {m['categoria_nome'] or ''}", size=12, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
                             ],
                             spacing=0,
                             expand=True,
@@ -399,14 +403,14 @@ class TelaCartoes(ft.Column):
             avisar(self._page, f"Pagamento de {formatar(centavos)} registrado")
 
         self._page.show_dialog(
-            ft.AlertDialog(
+            janela_dialogo(
                 modal=True,
                 title=ft.Text(f"Pagar a {f.nome.lower()}"),
                 content=ft.Container(
                     ft.Column(
                         [
                             ft.Text("O pagamento sai da conta como transferência para o cartão. Ele não conta como gasto de novo, porque as compras já foram lançadas.", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                            ft.Row([valor, data]),
+                            par(valor, data),
                             ft.Row([conta]),
                         ],
                         tight=True,
@@ -448,7 +452,7 @@ class TelaCartoes(ft.Column):
             avisar(self._page, f"Cartão {novo.nome} {'atualizado' if c else 'criado'}")
 
         self._page.show_dialog(
-            ft.AlertDialog(
+            janela_dialogo(
                 modal=True,
                 title=ft.Text("Editar cartão" if c else "Novo cartão"),
                 content=ft.Container(
@@ -456,7 +460,7 @@ class TelaCartoes(ft.Column):
                         [
                             ft.Text("As compras no crédito entram na fatura pelo dia de fechamento. O pagamento da fatura sai da sua conta.", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                             ft.Row([nome]),
-                            ft.Row([fechamento, vencimento]),
+                            par(fechamento, vencimento),
                             ft.Row([limite]),
                         ],
                         tight=True,

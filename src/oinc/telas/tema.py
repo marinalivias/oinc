@@ -38,8 +38,15 @@ def textos() -> ft.TextTheme:
     )
 
 
-def tema_claro() -> ft.Theme:
+def dialogos(compacto: bool) -> ft.DialogTheme | None:
+    if not compacto:
+        return None
+    return ft.DialogTheme(inset_padding=ft.Padding.symmetric(horizontal=12, vertical=24))
+
+
+def tema_claro(compacto: bool = False) -> ft.Theme:
     return ft.Theme(
+        dialog_theme=dialogos(compacto),
         font_family=FONTE,
         text_theme=textos(),
         color_scheme_seed=ROSA_FORTE,
@@ -75,8 +82,9 @@ def tema_claro() -> ft.Theme:
     )
 
 
-def tema_escuro() -> ft.Theme:
+def tema_escuro(compacto: bool = False) -> ft.Theme:
     return ft.Theme(
+        dialog_theme=dialogos(compacto),
         font_family=FONTE,
         text_theme=textos(),
         color_scheme_seed=ROSA_FORTE,

@@ -12,6 +12,8 @@ from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.rapido import interpretar
 from oinc.telas.componentes import (
+    janela_dialogo,
+    par,
     compacto,
     caixa_viva,
     ComoFunciona,
@@ -80,11 +82,13 @@ class FormularioMovimentacao:
         tipo = base.tipo if base else "despesa"
         self.tipo = ft.SegmentedButton(
             segments=[
-                ft.Segment("despesa", label=ft.Text("Gasto")),
-                ft.Segment("receita", label=ft.Text("Entrada")),
-                ft.Segment("transferencia", label=ft.Text("Transferência"), visible=len(self.contas) > 1),
+                ft.Segment("despesa", label=ft.Text("Gasto", no_wrap=True)),
+                ft.Segment("receita", label=ft.Text("Entrada", no_wrap=True)),
+                ft.Segment("transferencia", label=ft.Text("Transf." if compacto() else "Transferência", no_wrap=True), visible=len(self.contas) > 1),
             ],
             selected=[tipo],
+            show_selected_icon=not compacto(),
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=8)) if compacto() else None,
             on_change=self.mudar_tipo,
         )
         self.valor = ft.TextField(
@@ -129,7 +133,7 @@ class FormularioMovimentacao:
         self.linha_conta = ft.Row([self.conta], visible=len(self.contas) > 1)
         self.linha_destino = ft.Row([self.destino])
         self.linha_categoria = ft.Row([self.categoria])
-        self.linha_metodo = ft.Row([self.metodo, self.parcelas])
+        self.linha_metodo = par(self.metodo, self.parcelas)
         self.aviso_parcela = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         if mov and mov.parcela_total:
             self.aviso_parcela.value = (
@@ -141,14 +145,14 @@ class FormularioMovimentacao:
         self.preencher_categorias(tipo, base.categoria_id if base else None)
         self.ajustar_campos(tipo)
 
-        self.dialogo = ft.AlertDialog(
+        self.dialogo = janela_dialogo(
             modal=True,
             title=ft.Text("Editar lançamento" if mov else "Novo lançamento"),
             content=ft.Container(
                 ft.Column(
                     [
                         self.tipo,
-                        ft.Row([self.valor, self.data]),
+                        par(self.valor, self.data),
                         ft.Row([self.descricao]),
                         self.linha_categoria,
                         self.linha_conta,
@@ -494,7 +498,7 @@ class TelaMovimentacoes(ft.Column):
             so_esta()
 
         self._page.show_dialog(
-            ft.AlertDialog(
+            janela_dialogo(
                 modal=True,
                 title=ft.Text("Excluir parcela"),
                 content=ft.Text(f"Essa é a parcela {m['parcela_numero']} de {m['parcela_total']}."),

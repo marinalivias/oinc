@@ -6,6 +6,7 @@ import flet as ft
 
 from oinc import preferencias
 from oinc.servicos.avisos import avisos, lembretes, lidos
+from oinc.telas.componentes import janela_dialogo, notificar
 
 COR = "#D9577A"
 
@@ -22,6 +23,7 @@ class NotificacoesSistema:
         self.page = page
         self.con = con
         self.ocupado = False
+        self.erro: str | None = None
         self.servico = ftn.Notifications(
             android_default_icon="ic_stat_oinc",
             on_tap=lambda e: ao_tocar(e.payload),
@@ -39,13 +41,15 @@ class NotificacoesSistema:
             return
         self.ocupado = True
         try:
-            if not preferencias.ler().get("notificacoes_pedidas"):
-                await self.servico.request_permissions()
+            if not await self.servico.are_notifications_enabled() and not preferencias.ler().get("notificacoes_pedidas"):
                 preferencias.salvar("notificacoes_pedidas", True)
+                await self.servico.request_permissions()
             await self.agendar()
             await self.mostrar_urgentes()
-        except Exception:
-            pass
+            self.erro = None
+        except Exception as erro:
+            self.erro = f"{type(erro).__name__}: {erro}"
+            notificar(self.page, "Não consegui ativar as notificações", "Veja em Mais > Notificações", "urgente", segundos=8)
         finally:
             self.ocupado = False
 
@@ -71,6 +75,55 @@ class NotificacoesSistema:
             await self.servico.show(numero(aviso.chave), title=aviso.titulo, body=aviso.texto, payload=aviso.chave, options=self.opcoes)
             mostradas[aviso.chave] = hoje
         preferencias.salvar("notificacoes_mostradas", {k: v for k, v in mostradas.items() if v == hoje})
+
+    async def abrir_painel(self) -> None:
+        try:
+            ativas = await self.servico.are_notifications_enabled()
+        except Exception as erro:
+            ativas = False
+            self.erro = f"{type(erro).__name__}: {erro}"
+        try:
+            agendadas = len(await self.servico.get_pending())
+        except Exception:
+            agendadas = 0
+        estado = ft.Text(
+            "Ativadas para o Oinc" if ativas else "Desativadas: libere nas configurações do celular",
+            color=None if ativas else ft.Colors.ERROR,
+        )
+        linhas = [estado, ft.Text(f"{agendadas} lembretes agendados para os próximos vencimentos", size=12, color=ft.Colors.ON_SURFACE_VARIANT)]
+        if self.erro:
+            linhas.append(ft.Text(f"Último erro: {self.erro}", size=12, color=ft.Colors.ERROR, selectable=True))
+
+        async def testar(_):
+            try:
+                if not await self.servico.are_notifications_enabled():
+                    await self.servico.request_permissions()
+                await self.servico.show(1, title="Oinc", body="As notificações estão funcionando.", options=self.opcoes)
+                await self.agendar()
+                notificar(self.page, "Notificação de teste enviada", "Confira o painel do celular")
+            except Exception as erro:
+                self.erro = f"{type(erro).__name__}: {erro}"
+                notificar(self.page, "Não deu para enviar", self.erro[:90], "urgente", segundos=8)
+
+        async def configuracoes(_):
+            try:
+                await self.servico.open_settings()
+            except Exception:
+                pass
+
+        self.page.show_dialog(
+            janela_dialogo(
+                modal=True,
+                title=ft.Text("Notificações"),
+                content=ft.Container(ft.Column(linhas, spacing=8, tight=True), width=420),
+                actions=[
+                    ft.TextButton("Configurações", on_click=configuracoes),
+                    ft.TextButton("Fechar", on_click=lambda _: self.page.pop_dialog()),
+                    ft.FilledButton("Testar", on_click=testar),
+                ],
+            )
+        )
+        self.page.update()
 
     def ao_mudar_estado(self, e) -> None:
         if e.state in (ft.AppLifecycleState.HIDE, ft.AppLifecycleState.PAUSE):

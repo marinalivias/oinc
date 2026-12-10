@@ -26,6 +26,8 @@ from oinc.servicos.planos import (
 )
 from oinc.servicos.previsao import ENTRADAS, TIPOS_AJUSTE, Ajuste, base_mensal, projetar
 from oinc.telas.componentes import (
+    janela_dialogo,
+    par,
     compacto,
     ComoFunciona,
     Oculto,
@@ -190,7 +192,7 @@ class TelaPlanejamento(ft.Column):
             **estilo_filtro(),
         )
         self.cofrinhos = ft.Switch(
-            label="Somar o dinheiro dos cofrinhos",
+            label="Somar os cofrinhos",
             value=salvas.get("plan_cofrinhos", True),
             on_change=lambda e: self.lembrar("plan_cofrinhos", e.control.value),
         )
@@ -212,7 +214,7 @@ class TelaPlanejamento(ft.Column):
             [
                 ft.Row(
                     [
-                        ft.Column([self.renda, ft.Row([self.ajuda_renda, ft.TextButton("Usar a média", on_click=self.usar_media)], spacing=4)], spacing=2),
+                        ft.Column([self.renda, ft.Row([self.ajuda_renda, ft.TextButton("Usar a média", on_click=self.usar_media)], spacing=4, wrap=True, run_spacing=0)], spacing=2),
                         ft.Column([self.extras, self.cofrinhos], spacing=0),
                     ],
                     spacing=24,
@@ -325,7 +327,7 @@ class TelaPlanejamento(ft.Column):
         negativo = next((m for m in previstos if m.saldo < 0), None)
         self.renda.value = formatar(renda if renda is not None else base.salario).removeprefix("R$ ")
         self.ajuda_renda.value = f"Média dos últimos meses: {formatar(base.salario)}" if base.meses else "Ainda sem histórico de salário"
-        self.extras.label = f"Contar entradas extras (média de {formatar(base.extras)})"
+        self.extras.label = "Contar entradas extras" if compacto() else f"Contar entradas extras (média de {formatar(base.extras)})"
 
         if negativo:
             frase = f"Atenção: pela previsão o dinheiro acaba em {MESES[negativo.mes - 1].lower()}."
@@ -548,7 +550,7 @@ class TelaPlanejamento(ft.Column):
             self.novo_ajuste(cenario)
 
         nome.on_submit = criar
-        dialogo = ft.AlertDialog(
+        dialogo = janela_dialogo(
             modal=True,
             title=ft.Text("Novo cenário"),
             content=ft.Container(nome, width=400),
@@ -602,7 +604,7 @@ class TelaPlanejamento(ft.Column):
             expand=True,
         )
         linha_categoria = ft.Column([ft.Row([categoria]), ft.Row([ft.Text("Cortar"), percentual]), info], spacing=6)
-        linha_valor = ft.Row([valor, parcelas])
+        linha_valor = par(valor, parcelas)
         linha_descricao = ft.Row([descricao])
         linha_mes = ft.Row([mes])
 
@@ -650,7 +652,7 @@ class TelaPlanejamento(ft.Column):
             self.atualizar()
             avisar(self._page, f"Adicionado ao cenário {cenario.nome}")
 
-        dialogo = ft.AlertDialog(
+        dialogo = janela_dialogo(
             modal=True,
             title=ft.Text(f"Mudança em {cenario.nome}"),
             content=ft.Container(
@@ -738,7 +740,7 @@ class TelaPlanejamento(ft.Column):
             avisar(self._page, f"Meta {nome.value} {'atualizada' if meta else 'criada'}")
 
         self._page.show_dialog(
-            ft.AlertDialog(
+            janela_dialogo(
                 modal=True,
                 title=ft.Text("Editar meta" if meta else "Nova meta"),
                 content=ft.Container(ft.Column([nome, valor, quando], tight=True, spacing=14), width=400),
@@ -770,8 +772,14 @@ class TelaPlanejamento(ft.Column):
                         ft.Row(
                             [
                                 bolinha(i.icone, i.cor, 34),
-                                ft.Text(i.nome, font_family=FONTE_SEMI, expand=True),
-                                ft.Text(f"{formatar(i.gasto)} de {formatar(i.limite)}", font_family=FONTE_BOLD),
+                                ft.Column(
+                                    [
+                                        ft.Text(i.nome, font_family=FONTE_SEMI, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                                        ft.Text(f"{formatar(i.gasto)} de {formatar(i.limite)}", size=12, font_family=FONTE_BOLD),
+                                    ],
+                                    spacing=0,
+                                    expand=True,
+                                ),
                                 ft.IconButton(ft.Icons.EDIT_OUTLINED, icon_size=18, tooltip="Mudar limite", on_click=lambda _, i=i: self.formulario_limite(i)),
                             ],
                             spacing=10,
@@ -789,9 +797,17 @@ class TelaPlanejamento(ft.Column):
             return linha_clicavel(ft.Row(
                 [
                     bolinha(i.icone, i.cor, 30),
-                    ft.Text(i.nome, expand=True),
-                    ft.Text(f"média {formatar(i.media)}" if i.media else f"{formatar(i.gasto)} este mês", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
-                    ft.TextButton("Definir limite", on_click=lambda _, i=i: self.formulario_limite(i)),
+                    ft.Column(
+                        [
+                            ft.Text(i.nome, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                            ft.Text(f"média {formatar(i.media)}" if i.media else f"{formatar(i.gasto)} este mês", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                        ],
+                        spacing=0,
+                        expand=True,
+                    ),
+                    ft.IconButton(ft.Icons.FLAG_OUTLINED, tooltip="Definir limite", on_click=lambda _, i=i: self.formulario_limite(i))
+                    if compacto()
+                    else ft.TextButton("Definir limite", on_click=lambda _, i=i: self.formulario_limite(i)),
                 ],
                 spacing=10,
             ), lambda i=i: self.ver_categoria(i), f"Ver gastos em {i.nome}")
@@ -807,6 +823,8 @@ class TelaPlanejamento(ft.Column):
                             if com_limite
                             else [subtitulo(f"Limites de {MESES[hoje.month - 1].lower()}")],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                            wrap=True,
+                            run_spacing=2,
                         ),
                         ft.Column([barra(i) for i in com_limite], spacing=6)
                         if com_limite
@@ -853,7 +871,7 @@ class TelaPlanejamento(ft.Column):
             acoes.insert(0, ft.TextButton("Tirar limite", on_click=lambda _: salvar(None)))
         acoes.append(ft.FilledButton("Salvar", on_click=confirmar_valor))
         self._page.show_dialog(
-            ft.AlertDialog(modal=True, title=ft.Text(f"Limite de {item.nome}"), content=ft.Container(campo, width=360), actions=acoes)
+            janela_dialogo(modal=True, title=ft.Text(f"Limite de {item.nome}"), content=ft.Container(campo, width=360), actions=acoes)
         )
 
     def tela_fixas(self) -> list[ft.Control]:
@@ -945,7 +963,7 @@ class TelaPlanejamento(ft.Column):
         valor = ft.TextField(label="Valor", prefix=ft.Text("R$ "), value=formatar(fixa.valor).removeprefix("R$ ") if fixa else "", expand=True)
         dia = ft.TextField(label="Dia de vencimento", value=str(fixa.dia) if fixa else "10", input_filter=ft.NumbersOnlyInputFilter(), width=160)
         sem_dia = ft.Checkbox(label="Não tem dia certo", value=bool(fixa.dia_flexivel) if fixa else False)
-        variavel = ft.Checkbox(label="O valor muda um pouco todo mês", value=bool(fixa.valor_variavel) if fixa else False)
+        variavel = ft.Checkbox(label="Valor muda todo mês", value=bool(fixa.valor_variavel) if fixa else False)
         hoje = date.today()
         parcelado = ft.Checkbox(label="É parcelado (tem fim)", value=bool(fixa and fixa.parcela_total))
         atual = ft.TextField(
@@ -1049,21 +1067,21 @@ class TelaPlanejamento(ft.Column):
             self.atualizar()
             avisar(self._page, f"{nova.descricao} {'atualizada' if fixa else 'criada'}")
 
-        dialogo = ft.AlertDialog(
+        dialogo = janela_dialogo(
             modal=True,
             title=ft.Text("Editar conta fixa" if fixa else "Nova conta fixa"),
             content=ft.Container(
                 ft.Column(
                     [
                         ft.Row([descricao]),
-                        ft.Row([valor, dia]),
+                        par(valor, dia),
                         ft.Row([sem_dia, variavel], wrap=True),
                         parcelado,
                         linha_parcelas,
                         reajuste,
                         linha_reajuste,
                         ft.Row([categoria]),
-                        ft.Row([conta, metodo]),
+                        par(conta, metodo),
                     ],
                     tight=True,
                     spacing=14,

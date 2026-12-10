@@ -200,7 +200,7 @@ def avisar(page: ft.Page, texto: str, erro: bool = False, titulo_aviso: str | No
         notificar(page, texto)
         return
     page.show_dialog(
-        ft.AlertDialog(
+        janela_dialogo(
             modal=True,
             icon=ft.Icon(ft.Icons.ERROR_OUTLINE_ROUNDED, color=ft.Colors.ERROR, size=36),
             title=ft.Text(titulo_aviso or "Não deu para continuar", text_align=ft.TextAlign.CENTER),
@@ -213,7 +213,7 @@ def avisar(page: ft.Page, texto: str, erro: bool = False, titulo_aviso: str | No
 
 def informar(page: ft.Page, titulo_aviso: str, texto: str, icone_aviso=ft.Icons.INFO_OUTLINE_ROUNDED) -> None:
     page.show_dialog(
-        ft.AlertDialog(
+        janela_dialogo(
             modal=True,
             icon=ft.Icon(icone_aviso, color=ft.Colors.PRIMARY, size=36),
             title=ft.Text(titulo_aviso, text_align=ft.TextAlign.CENTER),
@@ -230,7 +230,7 @@ def confirmar(page: ft.Page, titulo: str, texto: str, ao_confirmar: Callable[[],
         ao_confirmar()
 
     page.show_dialog(
-        ft.AlertDialog(
+        janela_dialogo(
             modal=True,
             title=ft.Text(titulo),
             content=ft.Text(texto),
@@ -400,6 +400,30 @@ def compacto() -> bool:
     return COMPACTO["ativo"]
 
 
+def janela_dialogo(**opcoes) -> ft.AlertDialog:
+    if compacto():
+        opcoes.setdefault("scrollable", True)
+        opcoes.setdefault("inset_padding", ft.Padding.symmetric(horizontal=12, vertical=24))
+        opcoes.setdefault("content_padding", ft.Padding.only(left=18, right=18, top=12, bottom=8))
+        opcoes.setdefault("title_padding", ft.Padding.only(left=18, right=18, top=18))
+        opcoes.setdefault("actions_padding", ft.Padding.only(left=12, right=12, bottom=12))
+        titulo_dialogo = opcoes.get("title")
+        if isinstance(titulo_dialogo, ft.Text) and not titulo_dialogo.size:
+            titulo_dialogo.size = 20
+    return ft.AlertDialog(**opcoes)
+
+
+def par(*campos: ft.Control) -> ft.Control:
+    if not compacto():
+        return ft.Row(list(campos))
+    linhas = []
+    for campo in campos:
+        campo.expand = True
+        campo.width = None
+        linhas.append(ft.Row([campo]))
+    return ft.Column(linhas, spacing=14, tight=True)
+
+
 
 def pilula(conteudo: ft.Control, **kwargs) -> ft.Container:
     return ft.Container(
@@ -429,7 +453,7 @@ def estilo_segmentos() -> ft.ButtonStyle:
 
 class Navegador(ft.Container):
     def __init__(self, ao_mover: Callable[[int], None], largura: int = 170, anterior: str = "Anterior", proximo: str = "Próximo"):
-        self.rotulo = ft.Text(size=15, font_family=FONTE_SEMI, text_align=ft.TextAlign.CENTER, no_wrap=True)
+        self.rotulo = ft.Text(size=15, font_family=FONTE_SEMI, text_align=ft.TextAlign.CENTER, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
         self.dica_anterior = ft.IconButton(ft.Icons.CHEVRON_LEFT_ROUNDED, icon_size=20, tooltip=anterior, on_click=lambda _: ao_mover(-1))
         self.dica_proximo = ft.IconButton(ft.Icons.CHEVRON_RIGHT_ROUNDED, icon_size=20, tooltip=proximo, on_click=lambda _: ao_mover(1))
         conteudo = pilula(

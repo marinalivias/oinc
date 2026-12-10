@@ -25,6 +25,7 @@ from oinc.servicos.saldo import (
     saldos_por_conta,
 )
 from oinc.telas.componentes import (
+    janela_dialogo,
     compacto,
     caixa_viva,
     estilo_segmentos,
@@ -224,7 +225,7 @@ class TelaInicio(ft.Column):
     def abrir_avisos(self) -> None:
         self.atualizar_avisos()
         filtro = ft.SegmentedButton(
-            segments=[segmento("nao_lidas", "Não lidas"), segmento("todas", "Todas")],
+            segments=[ft.Segment("nao_lidas", label=ft.Text("Não lidas", no_wrap=True)), ft.Segment("todas", label=ft.Text("Todas", no_wrap=True))],
             selected=["nao_lidas" if self.nao_lidos() else "todas"],
             show_selected_icon=False,
             style=estilo_segmentos(),
@@ -242,8 +243,8 @@ class TelaInicio(ft.Column):
                         ft.Container(ft.Icon(icone, size=18, color=cor), width=36, height=36, border_radius=12, bgcolor=fundo, alignment=ft.Alignment.CENTER),
                         ft.Column(
                             [
-                                ft.Text(aviso.titulo, font_family=FONTE_SEMI if lido else FONTE_BOLD, color=ft.Colors.ON_SURFACE_VARIANT if lido else None),
-                                ft.Text(aviso.texto, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                                ft.Text(aviso.titulo, font_family=FONTE_SEMI if lido else FONTE_BOLD, color=ft.Colors.ON_SURFACE_VARIANT if lido else None, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
+                                ft.Text(aviso.texto, size=12, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
                             ],
                             spacing=1,
                             tight=True,
@@ -272,9 +273,7 @@ class TelaInicio(ft.Column):
             marcados = lidos()
             pendentes = [a for a in self.avisos if a.chave not in marcados]
             mostrar = pendentes if filtro.selected[0] == "nao_lidas" else self.avisos
-            rotulo = f"Não lidas ({len(pendentes)})" if pendentes else "Não lidas"
-            filtro.segments[0].label.content.value = rotulo
-            filtro.segments[0].label.width = len(rotulo) * 8 + 12
+            filtro.segments[0].label.value = f"Não lidas ({len(pendentes)})" if pendentes else "Não lidas"
             if mostrar:
                 lista.controls = [item(a, a.chave in marcados) for a in mostrar]
             else:
@@ -293,7 +292,9 @@ class TelaInicio(ft.Column):
                     )
                 ]
             todas_lidas.disabled = not pendentes
-            caixa.height = min(len(mostrar) * 62, 320) if mostrar else 180
+            poucos = len(mostrar) <= 4
+            caixa.height = None if poucos else 340
+            lista.scroll = None if poucos else ft.ScrollMode.AUTO
 
         def atualizar() -> None:
             montar()
@@ -313,10 +314,10 @@ class TelaInicio(ft.Column):
         todas_lidas.on_click = marcar_todas
         montar()
         self._page.show_dialog(
-            ft.AlertDialog(
+            janela_dialogo(
                 modal=True,
                 title=ft.Text("Notificações"),
-                content=ft.Container(ft.Column([filtro, caixa], spacing=14, tight=True), width=460),
+                content=ft.Container(ft.Column([ft.Row([filtro]), caixa], spacing=14, tight=True), width=460),
                 actions=[todas_lidas, ft.FilledButton("Fechar", on_click=lambda _: self._page.pop_dialog())],
             )
         )
@@ -384,10 +385,10 @@ class TelaInicio(ft.Column):
                         self.fixas_resumo,
                         self.fixas,
                     ],
-                    spacing=4,
-                    scroll=ft.ScrollMode.AUTO,
+                    spacing=8,
+                    scroll=None if compacto() else ft.ScrollMode.AUTO,
                 ),
-                height=ALTURA_GRAFICOS,
+                height=None if compacto() else ALTURA_GRAFICOS,
                 col={"md": 6},
             ),
         ]
@@ -688,29 +689,26 @@ class TelaInicio(ft.Column):
                 else:
                     self.extrato(categoria_id=g.id, rotulo=g.nome)
 
-            linhas = [
-                linha_clicavel(ft.Row(
-                    [
-                        bolinha(g.icone, g.cor, 30),
-                        ft.Column(
-                            [
-                                ft.Row(
-                                    [
-                                        ft.Text(g.nome, expand=True, font_family=FONTE_SEMI, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS),
-                                        ft.Text(formatar(g.total), size=13, font_family=FONTE_BOLD),
-                                    ]
-                                ),
-                                ft.ProgressBar(value=g.total / gastos[0].total, color=g.cor, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, bar_height=5, border_radius=3),
-                            ],
-                            spacing=2,
-                            expand=True,
-                        ),
-                        variacao(g),
-                    ],
-                    spacing=8,
-                ), lambda g=g: abrir_categoria(g), f"Ver gastos em {g.nome}")
-                for g in principais
-            ]
+            def item(g) -> ft.Control:
+                barra = ft.ProgressBar(value=g.total / gastos[0].total, color=g.cor, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, bar_height=5, border_radius=3)
+                nome = ft.Text(g.nome, expand=True, font_family=FONTE_SEMI, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS)
+                valor = ft.Text(formatar(g.total), size=13, font_family=FONTE_BOLD)
+                if compacto():
+                    corpo = ft.Column(
+                        [
+                            ft.Row([nome, valor], spacing=8),
+                            ft.Row([ft.Container(barra, expand=True), variacao(g)], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                        ],
+                        spacing=2,
+                        expand=True,
+                    )
+                    conteudo = [bolinha(g.icone, g.cor, 30), corpo]
+                else:
+                    corpo = ft.Column([ft.Row([nome, valor]), barra], spacing=2, expand=True)
+                    conteudo = [bolinha(g.icone, g.cor, 30), corpo, variacao(g)]
+                return linha_clicavel(ft.Row(conteudo, spacing=8), lambda g=g: abrir_categoria(g), f"Ver gastos em {g.nome}")
+
+            linhas = [item(g) for g in principais]
             if resto:
                 linhas.append(
                     ft.Text(
@@ -727,7 +725,10 @@ class TelaInicio(ft.Column):
             ],
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         )
-        return cartao(ft.Column([cabecalho, corpo], spacing=10), height=ALTURA_GRAFICOS, col={"md": 6})
+        altura = ALTURA_GRAFICOS
+        if compacto() and gastos:
+            altura = 330 + 50 * (len(principais) + (1 if resto else 0))
+        return cartao(ft.Column([cabecalho, corpo], spacing=10), height=altura, col={"md": 6})
 
     def cartao_meses(self, ano: int) -> ft.Container:
         por_mes = gastos_por_mes(self.con, ano)
@@ -821,7 +822,7 @@ class TelaInicio(ft.Column):
                 self.atualizar()
 
             self._page.show_dialog(
-                ft.AlertDialog(
+                janela_dialogo(
                     modal=True,
                     title=ft.Text(fixa.descricao),
                     content=campo,
@@ -873,15 +874,15 @@ class TelaInicio(ft.Column):
                     ft.Checkbox(value=bool(pago), on_change=marcar(fixa, pago)),
                     ft.Column(
                         [
-                            ft.Text(fixa.descricao, font_family=FONTE_SEMI, color=ft.Colors.ON_SURFACE_VARIANT if pago else None),
-                            ft.Text(detalhe(fixa), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                            ft.Text(fixa.descricao, font_family=FONTE_SEMI, color=ft.Colors.ON_SURFACE_VARIANT if pago else None, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                            ft.Text(detalhe(fixa), size=12, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
                         ],
                         spacing=0,
                         expand=True,
                     ),
                     ft.Text(formatar(valor_pago(fixa, pago)), font_family=FONTE_BOLD, color=ft.Colors.ON_SURFACE_VARIANT if pago else COR_DESPESA),
                 ],
-                height=50,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
             )
             for fixa, pago in situacao
         ] + [self.linha_fatura(f) for f in faturas]
@@ -912,7 +913,7 @@ class TelaInicio(ft.Column):
                         ft.Row(
                             [
                                 ft.Icon(ft.Icons.CREDIT_CARD_ROUNDED, size=14, color=ft.Colors.ON_SURFACE_VARIANT),
-                                ft.Text(f"Fatura {f.cartao.nome}", font_family=FONTE_SEMI, color=ft.Colors.ON_SURFACE_VARIANT if paga else None),
+                                ft.Text(f"Fatura {f.cartao.nome}", font_family=FONTE_SEMI, color=ft.Colors.ON_SURFACE_VARIANT if paga else None, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, expand=True),
                             ],
                             spacing=6,
                         ),
@@ -923,7 +924,7 @@ class TelaInicio(ft.Column):
                 ),
                 ft.Text(formatar(f.total), font_family=FONTE_BOLD, color=ft.Colors.ON_SURFACE_VARIANT if paga else COR_DESPESA),
             ],
-            height=50,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
         )
 
     def cartao_dica(self, dica) -> ft.Container:

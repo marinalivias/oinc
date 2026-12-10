@@ -12,7 +12,7 @@ from oinc.db.conexao import conectar
 from oinc.telas.cartoes import TelaCartoes
 from oinc.telas.categorias import TelaCategorias
 from oinc.telas.cofrinhos import TelaCofrinhos
-from oinc.telas.componentes import COMPACTO, botao_inicio
+from oinc.telas.componentes import COMPACTO, avisar, botao_inicio, notificar
 from oinc.telas.contas import TelaContas
 from oinc.telas.graficos import TelaGraficos
 from oinc.telas.inicio import TelaInicio
@@ -65,8 +65,8 @@ async def main(page: ft.Page):
         page.window.min_width = 900
         page.window.min_height = 600
     page.fonts = FONTES
-    page.theme = tema_claro()
-    page.dark_theme = tema_escuro()
+    page.theme = tema_claro(celular)
+    page.dark_theme = tema_escuro(celular)
     page.theme_mode = MODOS.get(preferencias.ler().get("tema"), ft.ThemeMode.SYSTEM)
     page.padding = 0
 
@@ -201,6 +201,15 @@ async def main(page: ft.Page):
         planejamento.abrir_aba(aba)
         ir_para("Planejamento", forcar=True)
 
+    sistema_notificacoes = {"atual": None}
+
+    def abrir_notificacoes() -> None:
+        sistema = sistema_notificacoes["atual"]
+        if sistema is None:
+            avisar(page, "As notificações do sistema só funcionam no app instalado no celular.", erro=True, titulo_aviso="Só no celular")
+            return
+        page.run_task(sistema.abrir_painel)
+
     def abrir_fatura(cartao_id: str, ano: int, mes: int) -> None:
         cartoes.cartao_id, cartoes.ano, cartoes.mes = cartao_id, ano, mes
         ir_para("Cartões", forcar=True)
@@ -228,6 +237,7 @@ async def main(page: ft.Page):
             + [
                 (lambda: tema_atual()[1], lambda: tema_atual()[0], "Troca as cores do app", lambda: alternar_tema(None)),
             ]
+            + ([(ft.Icons.NOTIFICATIONS_ROUNDED, "Notificações", "Lembretes no painel do celular", lambda: abrir_notificacoes())] if celular else [])
         )
     )
     trilho = None
@@ -382,7 +392,20 @@ async def main(page: ft.Page):
     exibir(0)
     page.update()
     inicio.alertar()
-    if page.platform in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS):
+    if celular and page.views:
+        vista = page.views[0]
+
+        async def voltar(_):
+            if atual["indice"] not in (None, 0):
+                ir_para("Início")
+                await vista.confirm_pop(False)
+            else:
+                await vista.confirm_pop(True)
+
+        vista.can_pop = False
+        vista.on_confirm_pop = voltar
+        page.update()
+    if not page.web and page.platform in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS):
         def tocar(chave: str | None) -> None:
             aviso = next((a for a in inicio.avisos if a.chave == chave), None)
             if aviso:
@@ -392,10 +415,11 @@ async def main(page: ft.Page):
             from oinc.telas.notificacoes_sistema import NotificacoesSistema
 
             sistema = NotificacoesSistema(page, con, tocar)
+            sistema_notificacoes["atual"] = sistema
             page.on_app_lifecycle_state_change = sistema.ao_mudar_estado
             page.run_task(sistema.preparar)
-        except Exception:
-            pass
+        except Exception as erro:
+            notificar(page, "Notificações indisponíveis", f"{type(erro).__name__}: {erro}"[:90], "urgente", segundos=8)
     await asyncio.sleep(0.5 * FATOR)
     raiz.controls.remove(carregando)
     page.update()

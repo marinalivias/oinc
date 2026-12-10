@@ -27,6 +27,7 @@ class TelaGraficos(ft.Column):
         self.categorias = ft.Column(spacing=8)
         self.metodos = ft.Column(expand=True)
         self.historico = ft.Column(spacing=0)
+        self.cartao_metodos = cartao(ft.Column([subtitulo("Como você pagou"), self.metodos], spacing=10), height=440, col={"md": 6})
         self.controls = [
             titulo("Gráficos"),
             linha_filtros(self.seletor),
@@ -47,7 +48,7 @@ class TelaGraficos(ft.Column):
             ft.ResponsiveRow(
                 [
                     cartao(ft.Column([subtitulo("Gastos por categoria no ano"), self.categorias], spacing=10, scroll=ft.ScrollMode.AUTO), height=440, col={"md": 6}),
-                    cartao(ft.Column([subtitulo("Como você pagou"), self.metodos], spacing=10), height=440, col={"md": 6}),
+                    self.cartao_metodos,
                 ],
                 spacing=12,
                 run_spacing=12,
@@ -203,6 +204,8 @@ class TelaGraficos(ft.Column):
                 )
                 for i, (nome, v) in enumerate(metodos)
             ]
+            if compacto():
+                self.cartao_metodos.height = 330 + 56 * len(metodos)
             self.metodos.controls = [
                 rosca_com_legenda(rosca([(v, CORES_METODO[i % len(CORES_METODO)]) for i, (_, v) in enumerate(metodos)], formatar(soma)), legenda)
             ]
