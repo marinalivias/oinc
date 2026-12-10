@@ -15,17 +15,17 @@ from oinc.util import formatar, formatar_data
 NOMES_BANCO = {"nubank": "Nubank", "mercadopago": "Mercado Pago", "nubank_cartao": "Cartão Nubank"}
 
 
-def conta_do_banco(con: sqlite3.Connection, banco: str, info=None) -> str:
+def sugerir_conta(con: sqlite3.Connection, banco: str) -> str | None:
     repo = RepositorioContas(con)
-    nome = NOMES_BANCO[banco]
     if banco == "nubank_cartao":
-        for conta in repo.cartoes():
-            if "nubank" in conta.nome.lower():
-                if info and info.limite and conta.limite != info.limite:
-                    conta.limite = info.limite
-                    repo.salvar(conta)
-                return conta.id
-        return repo.salvar(
+        return next((c.id for c in repo.cartoes() if "nubank" in c.nome.lower()), None)
+    chave = NOMES_BANCO[banco].lower().replace(" ", "")
+    return next((c.id for c in repo.listar() if c.tipo != "cartao" and chave in c.nome.lower().replace(" ", "")), None)
+
+
+def criar_conta(con: sqlite3.Connection, banco: str, nome: str, info=None) -> str:
+    if banco == "nubank_cartao":
+        return RepositorioContas(con).salvar(
             Conta(
                 nome=nome,
                 tipo="cartao",
@@ -34,11 +34,88 @@ def conta_do_banco(con: sqlite3.Connection, banco: str, info=None) -> str:
                 limite=info.limite if info else None,
             )
         ).id
-    chave = nome.lower().replace(" ", "")
-    for conta in repo.listar():
-        if conta.tipo != "cartao" and chave in conta.nome.lower().replace(" ", ""):
-            return conta.id
-    return repo.salvar(Conta(nome=nome, tipo="corrente")).id
+    return RepositorioContas(con).salvar(Conta(nome=nome, tipo="corrente")).id
+
+
+def atualizar_limite(con: sqlite3.Connection, conta_id: str, info) -> None:
+    repo = RepositorioContas(con)
+    conta = repo.obter(conta_id)
+    if conta and conta.tipo == "cartao" and info and info.limite and conta.limite != info.limite:
+        conta.limite = info.limite
+        repo.salvar(conta)
+
+
+def conta_do_banco(con: sqlite3.Connection, banco: str, info=None) -> str:
+    conta_id = sugerir_conta(con, banco) or criar_conta(con, banco, NOMES_BANCO[banco], info)
+    atualizar_limite(con, conta_id, info)
+    return conta_id
+
+
+NOVA = "__nova__"
+
+
+def escolher_contas(page: ft.Page, con: sqlite3.Connection, lidos: dict, continuar) -> None:
+    repo = RepositorioContas(con)
+    campos = {}
+    linhas = []
+    for banco, (quantas, info) in lidos.items():
+        cartao = banco == "nubank_cartao"
+        contas = repo.cartoes() if cartao else [c for c in repo.listar() if c.tipo != "cartao"]
+        sugerida = sugerir_conta(con, banco)
+        escolha = ft.Dropdown(
+            label="Conta",
+            options=[ft.DropdownOption(key=c.id, text=c.nome) for c in contas] + [ft.DropdownOption(key=NOVA, text="Criar conta nova")],
+            value=sugerida or NOVA,
+            dense=True,
+            expand=True,
+        )
+        nome = ft.TextField(label="Nome da conta nova", value=NOMES_BANCO[banco], dense=True, visible=escolha.value == NOVA)
+
+        def mudar(_, escolha=escolha, nome=nome):
+            nome.visible = escolha.value == NOVA
+            nome.update()
+
+        escolha.on_select = mudar
+        campos[banco] = (escolha, nome, info)
+        tipo = "Fatura do cartão" if cartao else "Extrato"
+        linhas.append(
+            ft.Column(
+                [
+                    ft.Text(f"{tipo} {NOMES_BANCO[banco].replace('Cartão ', '')}: {quantas} lançamentos", font_family=FONTE_SEMI),
+                    ft.Row([escolha]),
+                    nome,
+                ],
+                spacing=8,
+            )
+        )
+
+    def confirmar(_):
+        contas = {}
+        for banco, (escolha, nome, info) in campos.items():
+            if escolha.value == NOVA:
+                texto = (nome.value or "").strip()
+                if not texto:
+                    nome.error = "Dê um nome para a conta"
+                    nome.update()
+                    return
+                contas[banco] = criar_conta(con, banco, texto, info)
+            else:
+                contas[banco] = escolha.value
+                atualizar_limite(con, escolha.value, info)
+        page.pop_dialog()
+        continuar(contas)
+
+    page.show_dialog(
+        ft.AlertDialog(
+            modal=True,
+            title=ft.Text("De qual conta é?"),
+            content=ft.Container(ft.Column(linhas, spacing=18, tight=True, scroll=ft.ScrollMode.AUTO), width=440),
+            actions=[
+                ft.TextButton("Cancelar", on_click=lambda _: page.pop_dialog()),
+                ft.FilledButton("Continuar", on_click=confirmar),
+            ],
+        )
+    )
 
 
 async def importar_extratos(page: ft.Page, con: sqlite3.Connection, ao_terminar) -> None:
@@ -50,7 +127,7 @@ async def importar_extratos(page: ft.Page, con: sqlite3.Connection, ao_terminar)
     if not arquivos:
         return
     transacoes = []
-    contas: dict[str, str] = {}
+    lidos: dict[str, tuple[int, object]] = {}
     nao_lidos = []
     for arquivo in arquivos:
         if not arquivo.path:
@@ -63,21 +140,30 @@ async def importar_extratos(page: ft.Page, con: sqlite3.Connection, ao_terminar)
         if not banco:
             nao_lidos.append(arquivo.name)
             continue
-        contas.setdefault(banco, conta_do_banco(con, banco, info))
+        quantas, info_antiga = lidos.get(banco, (0, None))
+        lidos[banco] = (quantas + len(lidas), info or info_antiga)
         transacoes += lidas
     if not transacoes:
         avisar(page, "Não consegui ler esses arquivos. Use o PDF do extrato do Nubank ou do Mercado Pago.", erro=True)
         return
-    if "nubank" in contas and "nubank_cartao" not in contas:
-        cartao = next((c for c in RepositorioContas(con).cartoes() if "nubank" in c.nome.lower()), None)
-        if cartao:
-            contas["nubank_cartao"] = cartao.id
-    importador = Importador(con, contas)
-    itens = importador.preparar(transacoes)
-    if all(i.acao in ("duplicado", "par") for i in itens):
-        informar(page, "Nada novo", "Tudo o que está nesses arquivos já foi importado antes.")
-        return
-    revisar_dialogo(page, con, importador, itens, nao_lidos, ao_terminar)
+
+    def continuar(contas: dict[str, str]) -> None:
+        if "nubank" in contas and "nubank_cartao" not in contas:
+            cartao = sugerir_conta(con, "nubank_cartao")
+            if cartao:
+                contas["nubank_cartao"] = cartao
+        importador = Importador(con, contas)
+        itens = importador.preparar(transacoes)
+        if all(i.acao in ("duplicado", "par", "registrado") for i in itens):
+            registrados = sum(i.acao == "registrado" for i in itens)
+            if registrados:
+                importador.aplicar(itens)
+            informar(page, "Nada novo", "Tudo o que está nesses arquivos já estava no app.")
+            ao_terminar()
+            return
+        revisar_dialogo(page, con, importador, itens, nao_lidos, ao_terminar)
+
+    escolher_contas(page, con, lidos, continuar)
 
 
 def revisar_dialogo(page, con, importador, itens, nao_lidos, ao_terminar) -> None:
@@ -94,6 +180,7 @@ def revisar_dialogo(page, con, importador, itens, nao_lidos, ao_terminar) -> Non
     transferencias = [i for i in itens if i.acao == "transferencia"]
     caixinhas = [i for i in itens if i.acao == "cofrinho"]
     duplicados = [i for i in itens if i.acao == "duplicado"]
+    registrados = [i for i in itens if i.acao == "registrado"]
     para_revisar = [i for i in novos if i.revisar]
 
     def linha(item):
@@ -138,7 +225,9 @@ def revisar_dialogo(page, con, importador, itens, nao_lidos, ao_terminar) -> Non
         f"{len(caixinhas)} movimentos de caixinhas (viram cofrinhos)",
     ]
     if duplicados:
-        resumo.append(f"{len(duplicados)} já estavam no app e serão ignorados")
+        resumo.append(f"{len(duplicados)} já tinham sido importados e serão ignorados")
+    if registrados:
+        resumo.append(f"{len(registrados)} você já tinha lançado e não vão entrar de novo")
     if nao_lidos:
         resumo.append(f"Não li: {', '.join(nao_lidos)}")
     conteudo = [ft.Text(texto) for texto in resumo]
@@ -150,6 +239,33 @@ def revisar_dialogo(page, con, importador, itens, nao_lidos, ao_terminar) -> Non
                 font_family=FONTE_BOLD,
             ),
         ] + [linha(i) for i in para_revisar]
+
+    if registrados:
+
+        def ja_lancado(item):
+            def trocar(e):
+                item.acao = item.acao_original if e.control.value else "registrado"
+
+            return ft.Row(
+                [
+                    ft.Column(
+                        [
+                            ft.Text(item.descricao, font_family=FONTE_SEMI, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS),
+                            ft.Text(formatar_data(item.transacao.data), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                        ],
+                        spacing=0,
+                        expand=True,
+                    ),
+                    ft.Text(formatar(item.valor), font_family=FONTE_BOLD),
+                    ft.Checkbox(label="Importar mesmo assim", value=False, on_change=trocar),
+                ],
+                spacing=10,
+            )
+
+        conteudo += [
+            ft.Divider(),
+            ft.Text("Já lançados por você (ficam de fora):", font_family=FONTE_BOLD),
+        ] + [ja_lancado(i) for i in registrados]
 
     def confirmar(_):
         contagem = importador.aplicar(itens)

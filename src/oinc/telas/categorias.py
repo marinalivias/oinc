@@ -156,6 +156,7 @@ class TelaCategorias(ft.Column):
                 return
             self._page.pop_dialog()
             self.atualizar()
+            avisar(self._page, f"Categoria {nova.nome} {'atualizada' if categoria else 'criada'}")
 
         self._page.show_dialog(
             ft.AlertDialog(
@@ -180,6 +181,7 @@ class TelaCategorias(ft.Column):
                 return
             self.detalhe = None
             self.atualizar()
+            avisar(self._page, f"Categoria {categoria.nome} excluída")
 
         confirmar(
             self._page,

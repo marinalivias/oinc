@@ -143,6 +143,25 @@ PNGS = {
 }
 
 
+ANDROID_RES = Path(__file__).resolve().parent.parent / "android" / "res"
+DENSIDADES = {"mdpi": 24, "hdpi": 36, "xhdpi": 48, "xxhdpi": 72, "xxxhdpi": 96}
+
+
+def icone_notificacao() -> None:
+    import io
+
+    from PIL import Image
+
+    for densidade, tamanho in DENSIDADES.items():
+        png = cairosvg.svg2png(bytestring=ARQUIVOS["contorno.svg"].encode(), output_width=tamanho, output_height=tamanho)
+        alfa = Image.open(io.BytesIO(png)).convert("RGBA").getchannel("A")
+        branco = Image.new("RGBA", alfa.size, (255, 255, 255, 0))
+        branco.putalpha(alfa)
+        pasta = ANDROID_RES / f"drawable-{densidade}"
+        pasta.mkdir(parents=True, exist_ok=True)
+        branco.save(pasta / "ic_stat_oinc.png")
+
+
 def main() -> None:
     PASTA.mkdir(parents=True, exist_ok=True)
     for nome, conteudo in ARQUIVOS.items():
@@ -154,7 +173,8 @@ def main() -> None:
             output_width=tamanho,
             output_height=tamanho,
         )
-    print(f"Icones gerados em {PASTA}")
+    icone_notificacao()
+    print(f"Icones gerados em {PASTA} e {ANDROID_RES}")
 
 
 if __name__ == "__main__":

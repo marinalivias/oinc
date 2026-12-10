@@ -2,7 +2,7 @@ from datetime import date
 
 from oinc.importacao.importador import Importador, limpar
 from oinc.importacao.leitores import Transacao, identificar, ler_mercadopago, ler_nubank
-from oinc.modelos import Conta, ContaFixa
+from oinc.modelos import Conta, ContaFixa, Movimentacao
 from oinc.repositorios.categorias import RepositorioCategorias
 from oinc.repositorios.cofrinhos import RepositorioCofrinhos
 from oinc.repositorios.contas import RepositorioContas
@@ -212,3 +212,20 @@ def test_le_nubank_csv():
         (1, "Compra no débito", "Servico de Video", -2290, "nucsv|aaa-1"),
         (2, "Transferência Recebida", "Fulano de Tal", 7200, "nucsv|aaa-2"),
     ]
+
+
+def test_lancamento_manual_nao_entra_de_novo(con):
+    importador, transacoes, nu, _ = preparar(con)
+    mercado = next(c for c in RepositorioCategorias(con).listar() if c.nome == "Mercado")
+    manual = RepositorioMovimentacoes(con).salvar(
+        Movimentacao(tipo="despesa", valor=1290, data="2026-03-04", conta_id=nu.id, descricao="spotify", categoria_id=mercado.id)
+    )
+    itens = importador.preparar(transacoes)
+    registrado = [i for i in itens if i.acao == "registrado"]
+    assert [i.registrado_id for i in registrado] == [manual.id]
+    importador.aplicar(itens)
+    spotify = [m for m in RepositorioMovimentacoes(con).listar() if m.valor == 1290]
+    assert len(spotify) == 1
+    assert spotify[0].origem_id
+    novo = Importador(con, importador.contas).preparar(transacoes)
+    assert not [i for i in novo if i.acao in ("despesa", "receita", "transferencia", "cofrinho", "registrado")]

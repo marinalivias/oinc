@@ -19,6 +19,10 @@ class RepositorioContas(Repositorio[Conta]):
                     raise ErroValidacao("Informe o dia de fechamento e o dia de vencimento do cartão (de 1 a 31)")
         else:
             conta.dia_fechamento = conta.dia_vencimento = conta.limite = None
+        if conta.tipo == "cartao" or not conta.rendimento:
+            conta.rendimento = None
+        elif not 0 < conta.rendimento <= 5:
+            raise ErroValidacao("O rendimento precisa ficar entre 0 e 5% ao mês")
 
     def cartoes(self) -> list[Conta]:
         return [c for c in self.listar() if c.tipo == "cartao"]

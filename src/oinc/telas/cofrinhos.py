@@ -181,6 +181,8 @@ class TelaCofrinhos(ft.Column):
             self._page.pop_dialog()
             if sinal > 0 and self.repo.guardado(c.id) >= c.meta:
                 informar(self._page, "Meta batida!", f"Você completou o cofrinho {c.nome}. O porquinho está orgulhoso.", ft.Icons.CELEBRATION_ROUNDED)
+            else:
+                avisar(self._page, f"{formatar(centavos)} {'guardado em' if sinal > 0 else 'tirado de'} {c.nome}")
             self.atualizar()
 
         dialogo = ft.AlertDialog(
@@ -307,6 +309,7 @@ class TelaCofrinhos(ft.Column):
                 avisar(self._page, str(erro), erro=True)
                 return
             self.atualizar()
+            avisar(self._page, f"Cofrinho {c.nome} excluído")
 
         confirmar(self._page, "Excluir cofrinho", f"Deseja excluir o cofrinho {c.nome}?", executar)
 
@@ -374,6 +377,7 @@ class TelaCofrinhos(ft.Column):
                 return
             self._page.pop_dialog()
             self.atualizar()
+            avisar(self._page, f"Cofrinho {novo.nome} {'atualizado' if c else 'criado'}")
 
         dialogo = ft.AlertDialog(
             modal=True,

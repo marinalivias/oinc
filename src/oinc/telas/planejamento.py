@@ -544,6 +544,7 @@ class TelaPlanejamento(ft.Column):
                 return
             self.mostrar_cenarios.add(cenario.id)
             self._page.pop_dialog()
+            avisar(self._page, f"Cenário {cenario.nome} criado")
             self.novo_ajuste(cenario)
 
         nome.on_submit = criar
@@ -560,6 +561,7 @@ class TelaPlanejamento(ft.Column):
             excluir_plano(self.con, cenario.id)
             self.mostrar_cenarios.discard(cenario.id)
             self.atualizar()
+            avisar(self._page, f"Cenário {cenario.nome} excluído")
 
         confirmar(self._page, "Excluir cenário", f"Deseja excluir o cenário {cenario.nome}?", executar)
 
@@ -567,6 +569,7 @@ class TelaPlanejamento(ft.Column):
         cenario.ajustes = [a for a in cenario.ajustes if a is not ajuste]
         salvar_cenario(self.con, cenario)
         self.atualizar()
+        avisar(self._page, "Item removido do cenário")
 
     def novo_ajuste(self, cenario: Cenario) -> None:
         categorias = [c for c in RepositorioCategorias(self.con).listar_por_tipo("despesa") if c.pai_id is None]
@@ -645,6 +648,7 @@ class TelaPlanejamento(ft.Column):
             salvar_cenario(self.con, cenario)
             self._page.pop_dialog()
             self.atualizar()
+            avisar(self._page, f"Adicionado ao cenário {cenario.nome}")
 
         dialogo = ft.AlertDialog(
             modal=True,
@@ -731,6 +735,7 @@ class TelaPlanejamento(ft.Column):
                 return
             self._page.pop_dialog()
             self.atualizar()
+            avisar(self._page, f"Meta {nome.value} {'atualizada' if meta else 'criada'}")
 
         self._page.show_dialog(
             ft.AlertDialog(
@@ -745,6 +750,7 @@ class TelaPlanejamento(ft.Column):
         def executar():
             excluir_plano(self.con, meta.id)
             self.atualizar()
+            avisar(self._page, f"Meta {meta.nome} excluída")
 
         confirmar(self._page, "Excluir meta", f"Deseja excluir a meta {meta.nome}?", executar)
 
@@ -832,6 +838,7 @@ class TelaPlanejamento(ft.Column):
             repo.salvar(categoria)
             self._page.pop_dialog()
             self.atualizar()
+            avisar(self._page, f"Limite de {categoria.nome}: {formatar(limite)}" if limite else f"Limite de {categoria.nome} removido")
 
         def confirmar_valor(_):
             try:
@@ -918,11 +925,13 @@ class TelaPlanejamento(ft.Column):
         fixa.ativa = 0 if fixa.ativa else 1
         self.fixas_repo.salvar(fixa)
         self.atualizar()
+        avisar(self._page, f"{fixa.descricao} {'reativada' if fixa.ativa else 'pausada'}")
 
     def excluir_fixa(self, fixa: ContaFixa) -> None:
         def executar():
             self.fixas_repo.excluir(fixa.id)
             self.atualizar()
+            avisar(self._page, f"{fixa.descricao} excluída")
 
         confirmar(self._page, "Excluir conta fixa", f"Deseja excluir {fixa.descricao}? Os pagamentos já registrados continuam nos lançamentos.", executar)
 
@@ -1038,6 +1047,7 @@ class TelaPlanejamento(ft.Column):
                 return
             self._page.pop_dialog()
             self.atualizar()
+            avisar(self._page, f"{nova.descricao} {'atualizada' if fixa else 'criada'}")
 
         dialogo = ft.AlertDialog(
             modal=True,

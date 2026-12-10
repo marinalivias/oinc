@@ -201,13 +201,18 @@ async def main(page: ft.Page):
         planejamento.abrir_aba(aba)
         ir_para("Planejamento", forcar=True)
 
-    inicio = TelaInicio(page, con, ir_para, abrir_extrato, abrir_planejamento)
+    def abrir_fatura(cartao_id: str, ano: int, mes: int) -> None:
+        cartoes.cartao_id, cartoes.ano, cartoes.mes = cartao_id, ano, mes
+        ir_para("Cartões", forcar=True)
+
+    inicio = TelaInicio(page, con, ir_para, abrir_extrato, abrir_planejamento, abrir_fatura)
     lancamentos = TelaMovimentacoes(page, con)
     planejamento = TelaPlanejamento(page, con, abrir_extrato)
+    cartoes = TelaCartoes(page, con)
     telas = [
         inicio,
         lancamentos,
-        TelaCartoes(page, con),
+        cartoes,
         planejamento,
         TelaGraficos(page, con, abrir_mes),
         TelaCofrinhos(page, con),
@@ -376,6 +381,21 @@ async def main(page: ft.Page):
     await asyncio.sleep(0.03)
     exibir(0)
     page.update()
+    inicio.alertar()
+    if page.platform in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS):
+        def tocar(chave: str | None) -> None:
+            aviso = next((a for a in inicio.avisos if a.chave == chave), None)
+            if aviso:
+                inicio.abrir_aviso(aviso, fechar=False)
+
+        try:
+            from oinc.telas.notificacoes_sistema import NotificacoesSistema
+
+            sistema = NotificacoesSistema(page, con, tocar)
+            page.on_app_lifecycle_state_change = sistema.ao_mudar_estado
+            page.run_task(sistema.preparar)
+        except Exception:
+            pass
     await asyncio.sleep(0.5 * FATOR)
     raiz.controls.remove(carregando)
     page.update()

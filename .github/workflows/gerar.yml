@@ -39,7 +39,16 @@ jobs:
           java-version: "21"
       - name: Instalar Flet
         run: pip install "flet[all]==1.1.4"
+      - name: Preparar chave de assinatura
+        env:
+          CHAVE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: echo "$CHAVE" | base64 -d > "$RUNNER_TEMP/oinc.jks"
       - name: Gerar APK
+        env:
+          FLET_ANDROID_SIGNING_KEY_STORE: ${{ runner.temp }}/oinc.jks
+          FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FLET_ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FLET_ANDROID_SIGNING_KEY_ALIAS: oinc
         run: flet build apk --arch arm64-v8a --exclude oinc.egg-info financas.egg-info --yes --no-rich-output
       - uses: actions/upload-artifact@v4
         with:

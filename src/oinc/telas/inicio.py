@@ -27,6 +27,9 @@ from oinc.servicos.saldo import (
 from oinc.telas.componentes import (
     compacto,
     caixa_viva,
+    estilo_segmentos,
+    notificar,
+    segmento,
     SeletorPeriodo,
     linha_clicavel,
     linha_filtros,
@@ -42,6 +45,7 @@ from oinc.telas.componentes import (
     vazio,
 )
 from oinc.util import intervalo_mes, somar_meses
+from oinc.servicos.avisos import avisos, lidos, marcar_lido
 from oinc.telas.movimentacoes import BarraRapida, FormularioMovimentacao
 from oinc.telas.tema import COR_DESPESA, COR_RECEITA, FONTE_BLACK, FONTE_BOLD, FONTE_SEMI, RAIO
 from oinc.util import MESES, formatar, para_centavos
@@ -82,7 +86,7 @@ def reais(centavos: int) -> float:
 
 
 class TelaInicio(ft.Column):
-    def __init__(self, page: ft.Page, con: sqlite3.Connection, ir_para=None, abrir_extrato=None, abrir_planejamento=None):
+    def __init__(self, page: ft.Page, con: sqlite3.Connection, ir_para=None, abrir_extrato=None, abrir_planejamento=None, abrir_fatura=None):
         super().__init__(expand=True, scroll=ft.ScrollMode.AUTO, spacing=14)
         self._page = page
         self.con = con
@@ -97,18 +101,35 @@ class TelaInicio(ft.Column):
         self.ir_para = ir_para
         self.abrir_extrato = abrir_extrato
         self.abrir_planejamento = abrir_planejamento
+        self.abrir_fatura = abrir_fatura
         self.linha_dicas = ft.ResponsiveRow(spacing=12, run_spacing=12)
         self.fixas = ft.Column(spacing=0)
         self.fixas_resumo = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.avisos = []
+        self.anunciados: set[str] = set()
+        self.iniciado = False
+        self.sino = ft.IconButton(
+            ft.Icons.NOTIFICATIONS_NONE_ROUNDED,
+            tooltip="Avisos",
+            on_click=lambda _: self.abrir_avisos(),
+            badge=ft.Badge(label="0", label_visible=False),
+        )
         self.controls = [
             ft.Row(
                 [
                     ft.Column([self.saudacao, self.data], spacing=0),
-                    ft.FilledButton(
-                        "Novo lançamento",
-                        icon=ft.Icons.ADD_ROUNDED,
-                        on_click=self.adicionar,
-                        style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=20, vertical=16)),
+                    ft.Row(
+                        [
+                            self.sino,
+                            ft.FilledButton(
+                                "Novo lançamento",
+                                icon=ft.Icons.ADD_ROUNDED,
+                                on_click=self.adicionar,
+                                style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=20, vertical=16)),
+                            ),
+                        ],
+                        spacing=8,
+                        tight=True,
                     ),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -157,7 +178,156 @@ class TelaInicio(ft.Column):
         self.recarregar()
         self._page.update()
 
+    def nao_lidos(self) -> list:
+        marcados = lidos()
+        return [a for a in self.avisos if a.chave not in marcados]
+
+    def atualizar_avisos(self, anunciar: bool = False) -> None:
+        self.avisos = avisos(self.con)
+        pendentes = self.nao_lidos()
+        urgentes = any(a.urgente for a in pendentes)
+        self.sino.icon = ft.Icons.NOTIFICATIONS_ACTIVE_ROUNDED if pendentes else ft.Icons.NOTIFICATIONS_NONE_ROUNDED
+        self.sino.icon_color = COR_DESPESA if urgentes else None
+        self.sino.badge.label = str(len(pendentes))
+        self.sino.badge.label_visible = bool(pendentes)
+        self.sino.badge.bgcolor = COR_DESPESA if urgentes else ft.Colors.PRIMARY
+        if anunciar:
+            novos = [a for a in pendentes if a.chave not in self.anunciados]
+            self.anunciados |= {a.chave for a in self.avisos}
+            self.anunciar(novos)
+
+    def anunciar(self, novos: list) -> None:
+        for aviso in novos[:3]:
+            notificar(
+                self._page,
+                aviso.titulo,
+                aviso.texto,
+                "urgente" if aviso.urgente else "aviso",
+                segundos=5,
+                ao_clicar=lambda a=aviso: self.abrir_aviso(a, fechar=False),
+            )
+        if len(novos) > 3:
+            notificar(self._page, f"Mais {len(novos) - 3} notificações", "Toque para ver todas", "aviso", segundos=5, ao_clicar=self.abrir_avisos)
+
+    def abrir_aviso(self, aviso, fechar: bool = True) -> None:
+        marcar_lido(aviso.chave, True, self.avisos)
+        if fechar:
+            self._page.pop_dialog()
+        self.atualizar_avisos()
+        if aviso.fatura and self.abrir_fatura:
+            self.abrir_fatura(*aviso.fatura)
+        elif aviso.aba and self.abrir_planejamento:
+            self.abrir_planejamento(aviso.aba)
+        else:
+            self.ir(aviso.destino)
+
+    def abrir_avisos(self) -> None:
+        self.atualizar_avisos()
+        filtro = ft.SegmentedButton(
+            segments=[segmento("nao_lidas", "Não lidas"), segmento("todas", "Todas")],
+            selected=["nao_lidas" if self.nao_lidos() else "todas"],
+            show_selected_icon=False,
+            style=estilo_segmentos(),
+        )
+        lista = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO)
+        caixa = ft.Container(lista, height=300)
+        todas_lidas = ft.TextButton("Marcar todas como lidas", icon=ft.Icons.DONE_ALL_ROUNDED)
+
+        def item(aviso, lido: bool) -> ft.Control:
+            fundo, cor = (ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER) if aviso.urgente else (ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER)
+            icone = ft.Icons.PRIORITY_HIGH_ROUNDED if aviso.urgente else ft.Icons.NOTIFICATIONS_ROUNDED
+            return ft.Container(
+                ft.Row(
+                    [
+                        ft.Container(ft.Icon(icone, size=18, color=cor), width=36, height=36, border_radius=12, bgcolor=fundo, alignment=ft.Alignment.CENTER),
+                        ft.Column(
+                            [
+                                ft.Text(aviso.titulo, font_family=FONTE_SEMI if lido else FONTE_BOLD, color=ft.Colors.ON_SURFACE_VARIANT if lido else None),
+                                ft.Text(aviso.texto, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                            ],
+                            spacing=1,
+                            tight=True,
+                            expand=True,
+                        ),
+                        ft.IconButton(
+                            ft.Icons.MARK_EMAIL_UNREAD_OUTLINED if lido else ft.Icons.MARK_EMAIL_READ_OUTLINED,
+                            icon_size=20,
+                            tooltip="Marcar como não lida" if lido else "Marcar como lida",
+                            on_click=lambda _, a=aviso, l=lido: trocar(a, not l),
+                        ),
+                    ],
+                    spacing=12,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+                padding=ft.Padding.only(left=12, right=4, top=10, bottom=10),
+                border_radius=RAIO - 4,
+                bgcolor=ft.Colors.SURFACE_CONTAINER_LOW if not lido else None,
+                border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                opacity=0.75 if lido else 1,
+                on_click=lambda _, a=aviso: self.abrir_aviso(a),
+                ink=True,
+            )
+
+        def montar() -> None:
+            marcados = lidos()
+            pendentes = [a for a in self.avisos if a.chave not in marcados]
+            mostrar = pendentes if filtro.selected[0] == "nao_lidas" else self.avisos
+            rotulo = f"Não lidas ({len(pendentes)})" if pendentes else "Não lidas"
+            filtro.segments[0].label.content.value = rotulo
+            filtro.segments[0].label.width = len(rotulo) * 8 + 12
+            if mostrar:
+                lista.controls = [item(a, a.chave in marcados) for a in mostrar]
+            else:
+                lista.controls = [
+                    ft.Container(
+                        ft.Column(
+                            [
+                                ft.Image(src="mascote_feliz.svg", width=80, height=80),
+                                ft.Text("Nada novo por aqui." if self.avisos else "Tudo em dia.", color=ft.Colors.ON_SURFACE_VARIANT),
+                            ],
+                            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                            tight=True,
+                        ),
+                        alignment=ft.Alignment.CENTER,
+                        padding=ft.Padding.only(top=40),
+                    )
+                ]
+            todas_lidas.disabled = not pendentes
+            caixa.height = min(len(mostrar) * 62, 320) if mostrar else 180
+
+        def atualizar() -> None:
+            montar()
+            self.atualizar_avisos()
+            self._page.update()
+
+        def trocar(aviso, lido: bool) -> None:
+            marcar_lido(aviso.chave, lido, self.avisos)
+            atualizar()
+
+        def marcar_todas(_) -> None:
+            for aviso in self.avisos:
+                marcar_lido(aviso.chave, True, self.avisos)
+            atualizar()
+
+        filtro.on_change = lambda _: atualizar()
+        todas_lidas.on_click = marcar_todas
+        montar()
+        self._page.show_dialog(
+            ft.AlertDialog(
+                modal=True,
+                title=ft.Text("Notificações"),
+                content=ft.Container(ft.Column([filtro, caixa], spacing=14, tight=True), width=460),
+                actions=[todas_lidas, ft.FilledButton("Fechar", on_click=lambda _: self._page.pop_dialog())],
+            )
+        )
+
+    def alertar(self) -> None:
+        self.iniciado = True
+        self.atualizar_avisos(anunciar=True)
+        self._page.update()
+
     def recarregar(self) -> None:
+        self.atualizar_avisos(anunciar=self.iniciado)
         self.saudacao.value = saudacao()
         self.data.value = hoje_por_extenso()
         if self.por_ano():
@@ -643,6 +813,7 @@ class TelaInicio(ft.Column):
                     return
                 self._page.pop_dialog()
                 self.atualizar()
+                avisar(self._page, f"{fixa.descricao} marcada como paga")
 
             def cancelar(_):
                 caixa.value = False
@@ -666,11 +837,18 @@ class TelaInicio(ft.Column):
                 try:
                     if e.control.value and not pago_id:
                         repo.pagar(fixa, ano, mes)
+                        texto = f"{fixa.descricao} marcada como paga"
                     elif not e.control.value and pago_id:
                         repo.desfazer(fixa.id, ano, mes)
+                        texto = f"{fixa.descricao} voltou para a pagar"
+                    else:
+                        texto = None
                 except ErroValidacao as erro:
                     avisar(self._page, str(erro), erro=True)
+                    texto = None
                 self.atualizar()
+                if texto:
+                    avisar(self._page, texto)
 
             return acao
 
@@ -712,14 +890,19 @@ class TelaInicio(ft.Column):
         paga = f.pago >= f.total
 
         def marcar(e):
+            texto = None
             try:
                 if e.control.value and not paga:
                     marcar_paga(self.con, f)
+                    texto = f"Fatura {f.cartao.nome} marcada como paga"
                 elif not e.control.value and f.pago:
                     desmarcar_paga(self.con, f)
+                    texto = f"Pagamento da fatura {f.cartao.nome} desmarcado"
             except ErroValidacao as erro:
                 avisar(self._page, str(erro), erro=True)
             self.atualizar()
+            if texto:
+                avisar(self._page, texto)
 
         return ft.Row(
             [

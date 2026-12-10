@@ -108,3 +108,20 @@ def test_planos_vao_na_exportacao(con):
     outro = conectar(":memory:")
     troca.importar(outro, troca.ler(troca.para_bytes(troca.exportar(con))))
     assert [m.nome for m in metas(outro)] == ["Reserva"]
+
+
+def test_previsao_soma_rendimento_da_conta(con):
+    repo = RepositorioContas(con)
+    reserva = repo.salvar(Conta(nome="Reserva", tipo="investimento", saldo_inicial=100000, rendimento=1.0))
+    sem = projetar(con, 2, hoje=HOJE)
+    assert sem[1].partes["Rendimentos"] == 1000
+    assert sem[2].partes["Rendimentos"] == 1010
+    reserva.tipo = "cartao"
+    reserva.dia_fechamento, reserva.dia_vencimento = 1, 10
+    repo.salvar(reserva)
+    assert repo.obter(reserva.id).rendimento is None
+
+
+def test_rendimento_fora_do_limite(con):
+    with pytest.raises(ErroValidacao):
+        RepositorioContas(con).salvar(Conta(nome="Errada", rendimento=12))

@@ -3,7 +3,7 @@ import re
 import sqlite3
 import uuid
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 
 from oinc.erros import ErroValidacao
 from oinc.importacao.leitores import Transacao
@@ -14,7 +14,7 @@ from oinc.repositorios.contas import RepositorioContas
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
 from oinc.servicos.cartao import datas_fatura
 from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
-from oinc.util import MESES, somar_meses
+from oinc.util import MESES, agora, somar_meses
 
 REGRAS = [
     (("ifood", "99 food", "food ltda", "rappi", "delivery"), "Delivery"),
@@ -72,6 +72,8 @@ class Item:
     grupo: str | None = None
     revisar: bool = False
     prevista: bool = False
+    registrado_id: str | None = None
+    acao_original: str | None = None
     par: "Item | None" = field(default=None, repr=False)
 
     @property
@@ -235,7 +237,35 @@ class Importador:
                 item.acao = "duplicado"
                 if item.par and item.par.acao == "par":
                     item.par.acao = "duplicado"
+        self.marcar_registrados(itens)
         return sorted(itens, key=lambda i: (i.transacao.data, i.transacao.origem_id))
+
+    def marcar_registrados(self, itens: list[Item]) -> None:
+        usados: set[str] = set()
+        for item in itens:
+            if item.acao not in ("despesa", "receita", "transferencia") or item.prevista:
+                continue
+            t = item.transacao
+            filtro, parametros = "AND conta_id = ?", [item.conta_id]
+            if item.acao == "transferencia":
+                filtro, parametros = "AND conta_id = ? AND conta_destino_id = ?", [item.conta_id, item.conta_destino_id]
+            linhas = self.con.execute(
+                f"""SELECT id FROM movimentacao
+                    WHERE excluido = 0 AND origem_id IS NULL AND tipo = ? AND valor = ? AND data BETWEEN ? AND ? {filtro}
+                    ORDER BY abs(julianday(data) - julianday(?))""",
+                [
+                    item.acao,
+                    item.valor,
+                    (t.data - timedelta(days=3)).isoformat(),
+                    (t.data + timedelta(days=3)).isoformat(),
+                    *parametros,
+                    t.data.isoformat(),
+                ],
+            ).fetchall()
+            livre = next((l[0] for l in linhas if l[0] not in usados), None)
+            if livre:
+                usados.add(livre)
+                item.acao_original, item.acao, item.registrado_id = item.acao, "registrado", livre
 
     def parcelas_futuras(self, item: Item) -> list[Item]:
         futuras = []
@@ -336,6 +366,15 @@ class Importador:
                         "UPDATE movimentacao SET valor = ?, data = ?, fatura = ? WHERE origem_id = ? AND excluido = 0",
                         (item.valor, t.data.isoformat(), t.fatura or None, t.origem_id),
                     )
+                continue
+            if item.acao == "registrado":
+                origem = f"{t.origem_id}+{item.par.transacao.origem_id}" if item.par else t.origem_id
+                with self.con:
+                    self.con.execute(
+                        "UPDATE movimentacao SET origem_id = ?, atualizado_em = ? WHERE id = ? AND origem_id IS NULL",
+                        (origem, agora(), item.registrado_id),
+                    )
+                contagem["ignorados"] += 1
                 continue
             if item.acao in ("duplicado", "par", "ignorar"):
                 contagem["ignorados"] += item.acao != "par"

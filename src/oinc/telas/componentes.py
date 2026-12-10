@@ -103,9 +103,101 @@ def data_amigavel(iso: str) -> str:
     return formatar_data(valor)
 
 
+ESTILO_TOAST = {
+    "sucesso": (ft.Icons.CHECK_ROUNDED, ft.Colors.SECONDARY_CONTAINER, ft.Colors.ON_SECONDARY_CONTAINER),
+    "aviso": (ft.Icons.NOTIFICATIONS_ROUNDED, ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER),
+    "urgente": (ft.Icons.PRIORITY_HIGH_ROUNDED, ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER),
+}
+FORA = ft.Offset(1.2, 0)
+
+
+class Notificador:
+    def __init__(self, page: ft.Page):
+        self.page = page
+        self.pilha = ft.Column(spacing=10, tight=True, horizontal_alignment=ft.CrossAxisAlignment.END)
+        estreito = COMPACTO["ativo"]
+        self.area = ft.Container(self.pilha, bottom=96 if estreito else 20, right=12 if estreito else 20, left=12 if estreito else None)
+        page.overlay.append(self.area)
+
+    def mostrar(self, titulo: str, texto: str | None = None, tipo: str = "sucesso", segundos: float = 3.5, ao_clicar=None) -> None:
+        icone, fundo, cor = ESTILO_TOAST.get(tipo, ESTILO_TOAST["sucesso"])
+        textos = [ft.Text(titulo, font_family=FONTE_SEMI, size=14, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS)]
+        if texto:
+            textos.append(ft.Text(texto, size=12, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS))
+        cartao = ft.Container(
+            padding=ft.Padding.only(left=12, right=4, top=10, bottom=10),
+            width=None if COMPACTO["ativo"] else 340,
+            border_radius=RAIO,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            border=BORDA,
+            shadow=SOMBRA,
+            offset=FORA,
+            opacity=0,
+            animate_offset=ft.Animation(320, ft.AnimationCurve.EASE_OUT_CUBIC),
+            animate_opacity=ft.Animation(220, ft.AnimationCurve.EASE_OUT),
+        )
+
+        def clicar(_):
+            self.fechar(cartao)
+            if ao_clicar:
+                ao_clicar()
+
+        cartao.content = ft.Row(
+            [
+                ft.Container(ft.Icon(icone, size=18, color=cor), width=34, height=34, border_radius=12, bgcolor=fundo, alignment=ft.Alignment.CENTER),
+                ft.Column(textos, spacing=1, tight=True, expand=True),
+                ft.IconButton(ft.Icons.CLOSE_ROUNDED, icon_size=16, tooltip="Fechar", on_click=lambda _: self.fechar(cartao)),
+            ],
+            spacing=10,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+        if ao_clicar:
+            cartao.on_click = clicar
+            cartao.ink = True
+        while len(self.pilha.controls) >= 3:
+            self.pilha.controls.pop(0)
+        self.pilha.controls.append(cartao)
+        self.page.update()
+        self.page.run_task(self._ciclo, cartao, segundos)
+
+    async def _ciclo(self, cartao: ft.Container, segundos: float) -> None:
+        import asyncio
+
+        await asyncio.sleep(0.03)
+        cartao.offset, cartao.opacity = ft.Offset(0, 0), 1
+        self.page.update()
+        await asyncio.sleep(segundos)
+        self.fechar(cartao)
+
+    def fechar(self, cartao: ft.Container) -> None:
+        if cartao not in self.pilha.controls or cartao.opacity == 0:
+            return
+        cartao.offset, cartao.opacity = FORA, 0
+        self.page.update()
+        self.page.run_task(self._remover, cartao)
+
+    async def _remover(self, cartao: ft.Container) -> None:
+        import asyncio
+
+        await asyncio.sleep(0.35)
+        if cartao in self.pilha.controls:
+            self.pilha.controls.remove(cartao)
+            self.page.update()
+
+
+NOTIFICADORES: dict[int, Notificador] = {}
+
+
+def notificar(page: ft.Page, titulo: str, texto: str | None = None, tipo: str = "sucesso", segundos: float = 3.5, ao_clicar=None) -> None:
+    notificador = NOTIFICADORES.get(id(page))
+    if notificador is None or notificador.page is not page:
+        notificador = NOTIFICADORES[id(page)] = Notificador(page)
+    notificador.mostrar(titulo, texto, tipo, segundos, ao_clicar)
+
+
 def avisar(page: ft.Page, texto: str, erro: bool = False, titulo_aviso: str | None = None) -> None:
     if not erro:
-        page.show_dialog(ft.SnackBar(ft.Text(texto)))
+        notificar(page, texto)
         return
     page.show_dialog(
         ft.AlertDialog(

@@ -6,7 +6,7 @@ from oinc.repositorios.cofrinhos import RepositorioCofrinhos
 from oinc.repositorios.contas import RepositorioContas
 from oinc.servicos.cartao import divida
 from oinc.repositorios.contas_fixas import RepositorioContasFixas
-from oinc.servicos.saldo import cofrinhos_no_saldo, resumo_mes, saldo_total
+from oinc.servicos.saldo import cofrinhos_no_saldo, resumo_mes, saldo_total, saldos_por_conta
 from oinc.util import MESES, intervalo_mes, somar_meses
 
 TIPOS_AJUSTE = {
@@ -191,6 +191,12 @@ def projetar(
         no_saldo = sum(v for _, v in cofrinhos_no_saldo(con, amanha_iso).values())
         saldo += cofrinhos.total_guardado() - no_saldo
     previstos = []
+    por_conta = saldos_por_conta(con, ate=amanha_iso)
+    rendendo = {
+        c.id: [max(por_conta.get(c.id, 0), 0), c.rendimento]
+        for c in RepositorioContas(con).listar()
+        if c.rendimento and por_conta.get(c.id, 0) > 0
+    }
 
     for indice in range(0, meses + 1):
         ano, mes = somar_meses(hoje.year, hoje.month, indice)
@@ -227,6 +233,14 @@ def projetar(
                     reserva += valor
             if reserva:
                 partes["Guardar nos cofrinhos"] = reserva
+        if indice > 0 and rendendo:
+            rendeu = 0
+            for valores in rendendo.values():
+                ganho = round(valores[0] * valores[1] / 100)
+                valores[0] += ganho
+                rendeu += ganho
+            if rendeu:
+                partes["Rendimentos"] = rendeu
         extra_entrada, extra_saida = _efeito_ajustes(ajustes, indice, base)
         if extra_entrada:
             partes["Simulação (entra)"] = extra_entrada
@@ -240,4 +254,4 @@ def projetar(
     return previstos
 
 
-ENTRADAS = {"Salário", "Outras entradas", "Já agendado para entrar", "Simulação (entra)"}
+ENTRADAS = {"Salário", "Outras entradas", "Rendimentos", "Já agendado para entrar", "Simulação (entra)"}

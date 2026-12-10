@@ -7,8 +7,10 @@ import flet_charts as fc
 
 from oinc.erros import ErroValidacao
 from oinc.modelos import TIPOS_CONTA, Conta, Movimentacao
+from oinc.repositorios.categorias import RepositorioCategorias
 from oinc.repositorios.cofrinhos import RepositorioCofrinhos
 from oinc.repositorios.contas import RepositorioContas
+from oinc.repositorios.movimentacoes import RepositorioMovimentacoes
 from oinc.servicos.cartao import comprometido, divida
 from oinc.servicos.saldo import amanha, saldos_por_conta
 from oinc.telas.componentes import (
@@ -192,6 +194,7 @@ class TelaContas(ft.Column):
         acoes = [
             ft.PopupMenuItem(content="Ver lançamentos", icon=ft.Icons.RECEIPT_LONG_ROUNDED, on_click=lambda _: self.abrir_lancamentos and self.abrir_lancamentos(conta.id)),
             ft.PopupMenuItem(content="Transferir desta conta", icon=ft.Icons.SWAP_HORIZ_ROUNDED, on_click=lambda _: self.transferir(conta.id)),
+            ft.PopupMenuItem(content="Atualizar saldo", icon=ft.Icons.TRENDING_UP_ROUNDED, on_click=lambda _: self.atualizar_saldo(conta, saldo)),
             ft.PopupMenuItem(content="Editar", icon=ft.Icons.EDIT, on_click=lambda _: self.abrir_formulario(conta)),
             ft.PopupMenuItem(content="Excluir", icon=ft.Icons.DELETE, on_click=lambda _: self.excluir(conta)),
         ]
@@ -228,7 +231,20 @@ class TelaContas(ft.Column):
                                 ft.Row([ft.Icon(ft.Icons.SOUTH_WEST_ROUNDED, size=14, color=COR_RECEITA), ft.Text(f"Entrou {formatar(entrou)}", size=12)], spacing=4),
                                 ft.Row([ft.Icon(ft.Icons.NORTH_EAST_ROUNDED, size=14, color=COR_DESPESA), ft.Text(f"Saiu {formatar(saiu)}", size=12)], spacing=4),
                                 ft.Text("este mês", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                            ],
+                            ]
+                            + (
+                                [
+                                    ft.Row(
+                                        [
+                                            ft.Icon(ft.Icons.TRENDING_UP_ROUNDED, size=14, color=COR_RECEITA),
+                                            ft.Text(f"Rende cerca de {formatar(round(saldo * conta.rendimento / 100))} por mês", size=12),
+                                        ],
+                                        spacing=4,
+                                    )
+                                ]
+                                if conta.rendimento and saldo > 0
+                                else []
+                            ),
                             spacing=12,
                             wrap=True,
                         ),
@@ -307,6 +323,14 @@ class TelaContas(ft.Column):
             helper="Quanto tinha quando começou a usar o app",
             expand=True,
         )
+        rende = ft.TextField(
+            label="Rende por mês (%)",
+            value=f"{conta.rendimento:.2f}".replace(".", ",") if conta and conta.rendimento else "",
+            hint_text="Ex.: 0,85",
+            helper="Vazio se não rende. 100% do CDI dá uns 0,85",
+            suffix=ft.Text("%"),
+            expand=True,
+        )
         cores = {COR_PADRAO: "Azul", **CORES}
         cor = ft.Dropdown(
             label="Cor",
@@ -322,8 +346,14 @@ class TelaContas(ft.Column):
                 saldo.error = "Valor inválido"
                 dialogo.update()
                 return
-            nova = replace(conta, nome=nome.value, tipo=tipo.value, saldo_inicial=valor, cor=cor.value) if conta else Conta(
-                nome=nome.value, tipo=tipo.value, saldo_inicial=valor, cor=cor.value
+            try:
+                taxa = float(rende.value.replace("%", "").replace(",", ".").strip()) if (rende.value or "").strip() else None
+            except ValueError:
+                rende.error = "Use um número, como 0,85"
+                dialogo.update()
+                return
+            nova = replace(conta, nome=nome.value, tipo=tipo.value, saldo_inicial=valor, cor=cor.value, rendimento=taxa) if conta else Conta(
+                nome=nome.value, tipo=tipo.value, saldo_inicial=valor, cor=cor.value, rendimento=taxa
             )
             try:
                 self.repo.salvar(nova)
@@ -332,15 +362,68 @@ class TelaContas(ft.Column):
                 return
             self._page.pop_dialog()
             self.atualizar()
+            avisar(self._page, f"Conta {nova.nome} {'atualizada' if conta else 'criada'}")
 
         dialogo = ft.AlertDialog(
             modal=True,
             title=ft.Text("Editar conta" if conta else "Nova conta"),
-            content=ft.Container(ft.Column([ft.Row([nome]), ft.Row([tipo, cor]), ft.Row([saldo])], tight=True, spacing=14), width=460),
+            content=ft.Container(ft.Column([ft.Row([nome]), ft.Row([tipo, cor]), ft.Row([saldo]), ft.Row([rende])], tight=True, spacing=14), width=460),
             actions=[
                 ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()),
                 ft.FilledButton("Salvar", on_click=salvar),
             ],
+        )
+        self._page.show_dialog(dialogo)
+
+    def atualizar_saldo(self, conta: Conta, saldo_atual: int) -> None:
+        campo = ft.TextField(
+            label="Saldo no banco agora",
+            prefix=ft.Text("R$ "),
+            value=formatar(saldo_atual).replace("R$ ", ""),
+            helper="A diferença vira rendimento ou ajuste",
+            autofocus=True,
+        )
+
+        def confirmar_saldo(_):
+            try:
+                real = para_centavos(campo.value)
+            except ValueError:
+                campo.error = "Valor inválido"
+                dialogo.update()
+                return
+            diferenca = real - saldo_atual
+            self._page.pop_dialog()
+            if diferenca == 0:
+                avisar(self._page, f"O saldo de {conta.nome} já estava certo")
+                return
+            categorias = RepositorioCategorias(self.con).listar()
+            if diferenca > 0:
+                tipo, nome_categoria, descricao = "receita", "Rendimentos", "Rendimento"
+            else:
+                tipo, nome_categoria, descricao = "despesa", "Outros gastos", "Ajuste de saldo"
+            categoria = next((c for c in categorias if c.nome == nome_categoria and c.tipo == tipo), None)
+            RepositorioMovimentacoes(self.con).salvar(
+                Movimentacao(
+                    tipo=tipo,
+                    valor=abs(diferenca),
+                    data=date.today().isoformat(),
+                    conta_id=conta.id,
+                    descricao=descricao,
+                    categoria_id=categoria.id if categoria else None,
+                )
+            )
+            self.atualizar()
+            if diferenca > 0:
+                avisar(self._page, f"{conta.nome} rendeu {formatar(diferenca)}")
+            else:
+                avisar(self._page, f"Saldo de {conta.nome} ajustado em {formatar(diferenca)}")
+
+        campo.on_submit = confirmar_saldo
+        dialogo = ft.AlertDialog(
+            modal=True,
+            title=ft.Text(f"Atualizar saldo de {conta.nome}"),
+            content=ft.Container(campo, width=400),
+            actions=[ft.TextButton("Cancelar", on_click=lambda _: self._page.pop_dialog()), ft.FilledButton("Atualizar", on_click=confirmar_saldo)],
         )
         self._page.show_dialog(dialogo)
 
@@ -352,5 +435,6 @@ class TelaContas(ft.Column):
                 avisar(self._page, str(erro), erro=True)
                 return
             self.atualizar()
+            avisar(self._page, f"Conta {conta.nome} excluída")
 
         confirmar(self._page, "Excluir conta", f"Deseja excluir a conta {conta.nome}?", executar)

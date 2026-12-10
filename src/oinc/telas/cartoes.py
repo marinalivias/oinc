@@ -142,7 +142,7 @@ class TelaCartoes(ft.Column):
             prazo = f"Fechou em {dia_mes(f.fechamento)}, vence em {dia_mes(f.vencimento)}"
             if situacao == "Fechada":
                 dias = (f.vencimento - hoje).days
-                prazo += f" ({'hoje' if dias == 0 else f'faltam {dias} dias'})"
+                prazo += f" ({'hoje' if dias == 0 else 'falta 1 dia' if dias == 1 else f'faltam {dias} dias'})"
         botoes = []
         if restante > 0:
             botoes.append(ft.FilledButton("Marcar como paga", icon=ft.Icons.TASK_ALT_ROUNDED, on_click=lambda _: self.marcar_paga(f)))
@@ -364,6 +364,7 @@ class TelaCartoes(ft.Column):
         def executar():
             servico.desmarcar_paga(self.con, f)
             self.atualizar()
+            avisar(self._page, "Pagamento desmarcado")
 
         confirmar(
             self._page,
@@ -395,6 +396,7 @@ class TelaCartoes(ft.Column):
                 return
             self._page.pop_dialog()
             self.atualizar()
+            avisar(self._page, f"Pagamento de {formatar(centavos)} registrado")
 
         self._page.show_dialog(
             ft.AlertDialog(
@@ -443,6 +445,7 @@ class TelaCartoes(ft.Column):
             self.cartao_id = novo.id
             self.ano = self.mes = None
             self.atualizar()
+            avisar(self._page, f"Cartão {novo.nome} {'atualizado' if c else 'criado'}")
 
         self._page.show_dialog(
             ft.AlertDialog(

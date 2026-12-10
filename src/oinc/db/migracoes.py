@@ -141,6 +141,9 @@ MIGRACOES = [
         excluido INTEGER NOT NULL DEFAULT 0
     );
     """,
+    """
+    ALTER TABLE conta ADD COLUMN rendimento REAL;
+    """,
 ]
 
 

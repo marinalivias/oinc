@@ -250,6 +250,11 @@ class FormularioMovimentacao:
             return
         self.page.pop_dialog()
         self.ao_salvar()
+        if self.mov:
+            avisar(self.page, "Lançamento atualizado")
+        else:
+            nomes = {"despesa": "Gasto", "receita": "Entrada", "transferencia": "Transferência"}
+            avisar(self.page, f"{nomes.get(mov.tipo, 'Lançamento')} de {formatar(mov.valor)} salvo")
 
 
 class BarraRapida(ft.Container):

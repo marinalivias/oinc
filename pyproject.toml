@@ -6,6 +6,7 @@ requires-python = ">=3.10"
 dependencies = [
     "flet==1.1.4",
     "flet-charts==1.1.4",
+    "flet-notifications==1.1.4",
     "pypdf",
 ]
 
@@ -40,3 +41,4 @@ path = "src"
 
 [tool.flet.android]
 adaptive_icon_background = "#FFFFFF"
+res_dir = "android/res"
