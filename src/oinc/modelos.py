@@ -118,6 +118,7 @@ class Cofrinho:
     cor: str = "#F2C14E"
     icone: str = "savings_rounded"
     contar_no_saldo: int = 0
+    rendimento: float | None = None
     id: str = field(default_factory=novo_id)
 
 

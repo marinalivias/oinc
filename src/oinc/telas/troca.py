@@ -15,7 +15,7 @@ from oinc.servicos import troca
 from oinc.telas.componentes import CampoData, avisar, cartao, informar, seletor_arquivos, titulo
 from oinc.telas.importar import importar_extratos
 from oinc.telas.movimentacoes import FormularioMovimentacao
-from oinc.telas.tema import FONTE_BOLD
+from oinc.telas.tema import FONTE_BOLD, FONTE_SEMI
 from oinc.util import formatar, formatar_data, para_data, somar_meses
 
 
@@ -37,35 +37,40 @@ def periodo_rapido(nome: str, hoje: date | None = None) -> tuple[date | None, da
 ATALHOS = [("mes", "Este mês"), ("anterior", "Mês passado"), ("30", "Últimos 30 dias"), ("ano", "Este ano"), ("tudo", "Tudo")]
 
 
-def secao(icone, titulo_secao: str, texto: str, *controles, **kwargs) -> ft.Container:
-    return cartao(
-        ft.Column(
-            [
-                ft.Row(
-                    [
-                        ft.Container(
-                            ft.Icon(icone, color=ft.Colors.ON_PRIMARY_CONTAINER, size=20),
-                            width=38,
-                            height=38,
-                            border_radius=12,
-                            bgcolor=ft.Colors.PRIMARY_CONTAINER,
-                            alignment=ft.Alignment.CENTER,
-                        ),
-                        ft.Text(titulo_secao, size=16, font_family=FONTE_BOLD),
-                    ],
-                    spacing=10,
-                ),
-                ft.Text(texto, size=13, color=ft.Colors.ON_SURFACE_VARIANT),
-                *controles,
-            ],
-            spacing=12,
-        ),
-        **kwargs,
+def bolha(icone) -> ft.Container:
+    return ft.Container(
+        ft.Icon(icone, color=ft.Colors.ON_PRIMARY_CONTAINER, size=20),
+        width=40,
+        height=40,
+        border_radius=13,
+        bgcolor=ft.Colors.PRIMARY_CONTAINER,
+        alignment=ft.Alignment.CENTER,
     )
 
 
-def botao_direita(botao: ft.Control) -> ft.Row:
-    return ft.Row([botao], alignment=ft.MainAxisAlignment.END)
+def opcao(icone, nome: str, detalhe: str, acao) -> ft.Container:
+    return ft.Container(
+        ft.Row(
+            [
+                bolha(icone),
+                ft.Column(
+                    [
+                        ft.Text(nome, font_family=FONTE_SEMI, size=15),
+                        ft.Text(detalhe, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ],
+                    spacing=1,
+                    expand=True,
+                ),
+                ft.Icon(ft.Icons.CHEVRON_RIGHT_ROUNDED, color=ft.Colors.ON_SURFACE_VARIANT),
+            ],
+            spacing=14,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        padding=ft.Padding.symmetric(horizontal=4, vertical=10),
+        border_radius=12,
+        ink=True,
+        on_click=acao,
+    )
 
 
 async def ler_pdf_escolhido(arquivo) -> str:
@@ -84,113 +89,92 @@ class TelaDados(ft.Column):
         self.con = con
         self.ao_mudar = ao_mudar
         inicio, fim = periodo_rapido("mes")
-        self.de = CampoData(page, inicio, col={"xs": 12, "sm": 6})
-        self.ate = CampoData(page, fim, col={"xs": 12, "sm": 6})
+        self.de = CampoData(page, inicio, col={"xs": 6})
+        self.ate = CampoData(page, fim, col={"xs": 6})
         self.de.label, self.ate.label = "De", "Até"
         self.atalho = "mes"
-        self.chips = {
-            chave: ft.Chip(
-                ft.Text(texto),
-                selected=chave == "mes",
-                show_checkmark=False,
-                selected_color=ft.Colors.PRIMARY_CONTAINER,
-                on_select=lambda _, chave=chave: self.mudar_atalho(chave),
-            )
-            for chave, texto in ATALHOS
-        }
-        self.datas = ft.ResponsiveRow([self.de, self.ate], spacing=12, run_spacing=12)
-        self.numeros = ft.Text(size=13, color=ft.Colors.ON_PRIMARY_CONTAINER)
+        self.escolha_periodo = ft.Dropdown(
+            label="Período",
+            options=[ft.DropdownOption(key=chave, text=texto) for chave, texto in ATALHOS] + [ft.DropdownOption(key="datas", text="Escolher datas")],
+            value="mes",
+            dense=True,
+            expand=True,
+            on_select=lambda e: self.mudar_atalho(e.control.value),
+        )
+        self.datas = ft.ResponsiveRow([self.de, self.ate], spacing=12, run_spacing=12, visible=False)
+        self.numeros = ft.Text(size=12, color=ft.Colors.ON_PRIMARY_CONTAINER)
         aviso = ft.Container(
             ft.Row(
                 [
-                    ft.Icon(ft.Icons.LOCK_ROUNDED, color=ft.Colors.ON_PRIMARY_CONTAINER, size=30),
+                    ft.Icon(ft.Icons.LOCK_ROUNDED, color=ft.Colors.ON_PRIMARY_CONTAINER, size=26),
                     ft.Column(
                         [
-                            ft.Text("Seus dados ficam só neste aparelho", size=16, font_family=FONTE_BOLD, color=ft.Colors.ON_PRIMARY_CONTAINER),
-                            ft.Text(
-                                "O Oinc não usa internet nem nuvem. Nada sai daqui sozinho: para levar seus dados para outro aparelho, "
-                                "exporte um arquivo e importe do outro lado.",
-                                size=13,
-                                color=ft.Colors.ON_PRIMARY_CONTAINER,
-                            ),
+                            ft.Text("Seus dados ficam só neste aparelho", font_family=FONTE_BOLD, color=ft.Colors.ON_PRIMARY_CONTAINER),
                             self.numeros,
-                            ft.Text(
-                                f"Arquivo dos dados: {caminho_banco()}",
-                                size=12,
-                                color=ft.Colors.ON_PRIMARY_CONTAINER,
-                                selectable=True,
-                            ),
                         ],
-                        spacing=4,
+                        spacing=2,
                         expand=True,
                     ),
                 ],
-                spacing=16,
-                vertical_alignment=ft.CrossAxisAlignment.START,
+                spacing=14,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
-            padding=18,
+            padding=16,
             border_radius=18,
             bgcolor=ft.Colors.PRIMARY_CONTAINER,
+            tooltip=f"Arquivo dos dados: {caminho_banco()}",
         )
-        self.cartoes = [
-                    secao(
-                        ft.Icons.UPLOAD_ROUNDED,
-                        "Exportar",
-                        "Gera um arquivo com os lançamentos do período, junto com suas contas, categorias, cofrinhos e contas fixas.",
-                        ft.Row(list(self.chips.values()), wrap=True, spacing=8, run_spacing=8),
-                        self.datas,
-                        botao_direita(ft.FilledButton("Exportar arquivo", icon=ft.Icons.SAVE_ALT_ROUNDED, on_click=self.exportar)),
-                        col={"md": 6},
+        levar = cartao(
+            ft.Column(
+                [
+                    ft.Row([bolha(ft.Icons.SYNC_ALT_ROUNDED), ft.Text("Levar para outro aparelho", size=16, font_family=FONTE_BOLD, expand=True)], spacing=12),
+                    ft.Text("Exporte aqui e importe o arquivo no outro aparelho. Nada se repete.", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ft.Row([self.escolha_periodo]),
+                    self.datas,
+                    ft.Row(
+                        [
+                            ft.FilledButton("Exportar", icon=ft.Icons.SAVE_ALT_ROUNDED, on_click=self.exportar, expand=True),
+                            ft.OutlinedButton("Importar", icon=ft.Icons.FOLDER_OPEN_ROUNDED, on_click=self.importar, expand=True),
+                        ],
+                        spacing=10,
                     ),
-                    secao(
-                        ft.Icons.DOWNLOAD_ROUNDED,
-                        "Importar arquivo do Oinc",
-                        "Junta um arquivo exportado no celular ou no computador com o que já está aqui. "
-                        "O que for novo entra, o que foi editado ou excluído do outro lado muda aqui também, e o que já existe não se repete.",
-                        botao_direita(ft.OutlinedButton("Escolher arquivo", icon=ft.Icons.FOLDER_OPEN_ROUNDED, on_click=self.importar)),
-                        col={"md": 6},
-                    ),
-                    secao(
-                        ft.Icons.RECEIPT_LONG_ROUNDED,
-                        "Importar extratos e faturas",
-                        "PDF ou CSV do extrato do Nubank, PDF do Mercado Pago e PDF da fatura do cartão Nubank. "
-                        "Você revisa tudo antes de salvar, e o que já foi importado não se repete.",
-                        botao_direita(ft.OutlinedButton("Escolher extratos", icon=ft.Icons.UPLOAD_FILE_ROUNDED, on_click=self.extratos)),
-                        col={"md": 6},
-                    ),
-                    secao(
-                        ft.Icons.QR_CODE_2_ROUNDED,
-                        "Importar boleto",
-                        "Lê o PDF do boleto, pega o valor, o vencimento e quem cobra, e abre um lançamento já preenchido para você conferir.",
-                        botao_direita(ft.OutlinedButton("Escolher boleto", icon=ft.Icons.PICTURE_AS_PDF_ROUNDED, on_click=self.boleto)),
-                        col={"md": 6},
-                    ),
-        ]
+                ],
+                spacing=12,
+            ),
+            col={"md": 6},
+        )
+        trazer = cartao(
+            ft.Column(
+                [
+                    ft.Row([bolha(ft.Icons.ACCOUNT_BALANCE_ROUNDED), ft.Text("Trazer do banco", size=16, font_family=FONTE_BOLD, expand=True)], spacing=12),
+                    opcao(ft.Icons.RECEIPT_LONG_ROUNDED, "Extrato ou fatura", "PDF ou CSV. Você revisa antes de salvar", self.extratos),
+                    ft.Divider(height=1),
+                    opcao(ft.Icons.QR_CODE_2_ROUNDED, "Boleto", "Lê valor, vencimento e quem cobra", self.boleto),
+                ],
+                spacing=8,
+            ),
+            col={"md": 6},
+        )
         self.controls = [
             titulo("Dados"),
             aviso,
-            ft.ResponsiveRow(self.cartoes, spacing=12, run_spacing=12),
+            ft.ResponsiveRow([levar, trazer], spacing=12, run_spacing=12, vertical_alignment=ft.CrossAxisAlignment.START),
         ]
 
     def recarregar(self) -> None:
-        largo = (self._page.width or 0) >= 768
-        for indice, cartao_ in enumerate(self.cartoes):
-            cartao_.height = (300 if indice < 2 else 180) if largo else None
         def contar(tabela):
             return self.con.execute(f"SELECT COUNT(*) FROM {tabela} WHERE excluido = 0").fetchone()[0]
 
         movs, contas, cofrinhos = contar("movimentacao"), contar("conta"), contar("cofrinho")
         self.numeros.value = (
             f"{movs} {'lançamento' if movs == 1 else 'lançamentos'}, {contas} {'conta' if contas == 1 else 'contas'} "
-            f"e {cofrinhos} {'cofrinho' if cofrinhos == 1 else 'cofrinhos'} guardados aqui."
+            f"e {cofrinhos} {'cofrinho' if cofrinhos == 1 else 'cofrinhos'}, sem internet nem nuvem"
         )
 
     def mudar_atalho(self, chave: str) -> None:
         self.atalho = chave
-        for nome, chip in self.chips.items():
-            chip.selected = nome == chave
+        self.datas.visible = chave == "datas"
         inicio, fim = periodo_rapido(chave)
-        self.datas.visible = chave != "tudo"
         if inicio and fim:
             self.de.value, self.ate.value = formatar_data(inicio), formatar_data(fim)
             self.de.error = self.ate.error = None

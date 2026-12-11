@@ -392,6 +392,15 @@ async def main(page: ft.Page):
     exibir(0)
     page.update()
     inicio.alertar()
+    def abrir_rota(_=None) -> None:
+        if (page.route or "").rstrip("/").endswith("/novo"):
+            page.route = "/"
+            ir_para("Início")
+            inicio.adicionar(None)
+            page.update()
+
+    page.on_route_change = abrir_rota
+    abrir_rota()
     if celular and page.views:
         vista = page.views[0]
 

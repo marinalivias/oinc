@@ -181,7 +181,7 @@ class TelaPlanejamento(ft.Column):
             ate = None
             self.horizonte.selected = ["6"]
         self.ate_quando = ft.Dropdown(
-            options=opcoes_meses(60, 1),
+            options=([ft.DropdownOption(key=f"h{n}", text=f"Próximos {n} meses") for n in (3, 6, 12)] if compacto() else []) + opcoes_meses(60, 1),
             hint_text="Outro mês",
             leading_icon=ft.Icons.EVENT_ROUNDED,
             width=230,
@@ -191,6 +191,12 @@ class TelaPlanejamento(ft.Column):
             value=ate,
             **estilo_filtro(),
         )
+        if compacto():
+            self.horizonte.visible = False
+            self.ate_quando.width = None
+            self.ate_quando.expand = True
+            if not self.ate_quando.value:
+                self.ate_quando.value = f"h{(self.horizonte.selected or ['6'])[0]}"
         self.cofrinhos = ft.Switch(
             label="Somar os cofrinhos",
             value=salvas.get("plan_cofrinhos", True),
@@ -251,6 +257,12 @@ class TelaPlanejamento(ft.Column):
 
     def escolher_ate(self, _):
         if not self.ate_quando.value:
+            return
+        if self.ate_quando.value.startswith("h"):
+            self.horizonte.selected = [self.ate_quando.value[1:]]
+            self.meses_livre = None
+            preferencias.salvar("plan_ate", None)
+            self.lembrar("plan_horizonte", self.horizonte.selected[0])
             return
         ano, mes = map(int, self.ate_quando.value.split("-"))
         self.meses_livre = meses_ate(ano, mes)
@@ -342,7 +354,7 @@ class TelaPlanejamento(ft.Column):
             else "Ainda não há meses anteriores para tirar uma média. A previsão melhora conforme você registra os gastos."
         )
         return [
-            linha_filtros(self.horizonte, self.ate_quando),
+            ft.Row([self.ate_quando]) if compacto() else linha_filtros(self.horizonte, self.ate_quando),
             ft.ResponsiveRow(
                 [
                     numero("Hoje", previstos[0].inicio),

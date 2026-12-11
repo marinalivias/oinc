@@ -58,6 +58,10 @@ class TelaCategorias(ft.Column):
             on_change=lambda _: self.atualizar(),
         )
         self.seletor = SeletorPeriodo(lambda *_: self.atualizar())
+        self.menu_tipo = ft.PopupMenuButton(icon=ft.Icons.SWAP_VERT_ROUNDED, tooltip="Gastos ou entradas")
+        if compacto():
+            self.tipo.visible = False
+            self.seletor.acoes(self.menu_tipo)
         self.resumo = ft.Text(color=ft.Colors.ON_SURFACE_VARIANT)
         self.grade = ft.ResponsiveRow(spacing=12, run_spacing=12)
         self.visao_lista = [
@@ -78,6 +82,10 @@ class TelaCategorias(ft.Column):
 
     def tipo_atual(self) -> str:
         return self.tipo.selected[0]
+
+    def escolher_tipo(self, tipo: str) -> None:
+        self.tipo.selected = [tipo]
+        self.atualizar()
 
     def atualizar(self, *_):
         self.recarregar()
@@ -430,6 +438,10 @@ class TelaCategorias(ft.Column):
         ]
 
     def recarregar(self) -> None:
+        self.menu_tipo.items = [
+            ft.PopupMenuItem(content=nome, checked=self.tipo_atual() == chave, on_click=lambda _, chave=chave: self.escolher_tipo(chave))
+            for chave, nome in (("despesa", "Gastos"), ("receita", "Entradas"))
+        ]
         if self.detalhe:
             atual = self.repo.obter(self.detalhe.id)
             if atual:

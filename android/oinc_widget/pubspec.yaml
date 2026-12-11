@@ -1,0 +1,19 @@
+name: oinc_widget
+description: Widget da tela inicial e atalho de novo gasto do Oinc
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+  flutter: ">=3.3.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: io.github.marinalivias.oinc_widget
+        pluginClass: OincWidgetPlugin

@@ -17,6 +17,10 @@ class RepositorioCofrinhos(Repositorio[Cofrinho]):
             raise ErroValidacao("Dê um nome ao cofrinho")
         if not isinstance(cofrinho.meta, int) or cofrinho.meta <= 0:
             raise ErroValidacao("A meta precisa ser maior que zero")
+        if not cofrinho.rendimento:
+            cofrinho.rendimento = None
+        elif not 0 < cofrinho.rendimento <= 5:
+            raise ErroValidacao("O rendimento precisa ficar entre 0 e 5% ao mês")
 
     def guardado(self, cofrinho_id: str) -> int:
         return self.con.execute(

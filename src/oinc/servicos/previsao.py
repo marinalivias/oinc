@@ -197,6 +197,11 @@ def projetar(
         for c in RepositorioContas(con).listar()
         if c.rendimento and por_conta.get(c.id, 0) > 0
     }
+    if somar_cofrinhos:
+        for c in cofrinhos.listar():
+            guardado = cofrinhos.guardado(c.id)
+            if c.rendimento and guardado > 0:
+                rendendo[c.id] = [guardado, c.rendimento]
 
     for indice in range(0, meses + 1):
         ano, mes = somar_meses(hoje.year, hoje.month, indice)

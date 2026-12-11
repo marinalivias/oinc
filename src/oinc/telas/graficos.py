@@ -84,6 +84,22 @@ class TelaGraficos(ft.Column):
         guardado = sum(r.guardado for _, r in meses)
 
         def numero(rotulo, valor, fundo, cor, icone):
+            if compacto():
+                return caixa_viva(
+                    ft.Row(
+                        [
+                            ft.Icon(icone, size=18, color=cor),
+                            ft.Text(rotulo, color=cor, font_family=FONTE_SEMI, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                            ft.Text(valor, size=16, font_family=FONTE_BLACK),
+                        ],
+                        spacing=8,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    bgcolor=fundo,
+                    border_radius=RAIO,
+                    padding=ft.Padding.symmetric(horizontal=14, vertical=12),
+                    col={"xs": 12},
+                )
             return caixa_viva(
                 ft.Column(
                     [

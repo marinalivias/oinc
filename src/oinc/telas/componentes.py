@@ -394,6 +394,7 @@ def seletor_arquivos(page: ft.Page) -> ft.FilePicker:
 
 ALTURA_FILTRO = 44
 COMPACTO = {"ativo": False}
+MESES_CURTOS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
 
 
 def compacto() -> bool:
@@ -452,19 +453,20 @@ def estilo_segmentos() -> ft.ButtonStyle:
 
 
 class Navegador(ft.Container):
-    def __init__(self, ao_mover: Callable[[int], None], largura: int = 170, anterior: str = "Anterior", proximo: str = "Próximo"):
+    def __init__(self, ao_mover: Callable[[int], None], largura: int = 170, anterior: str = "Anterior", proximo: str = "Próximo", largo: bool = False):
         self.rotulo = ft.Text(size=15, font_family=FONTE_SEMI, text_align=ft.TextAlign.CENTER, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
         self.dica_anterior = ft.IconButton(ft.Icons.CHEVRON_LEFT_ROUNDED, icon_size=20, tooltip=anterior, on_click=lambda _: ao_mover(-1))
         self.dica_proximo = ft.IconButton(ft.Icons.CHEVRON_RIGHT_ROUNDED, icon_size=20, tooltip=proximo, on_click=lambda _: ao_mover(1))
+        meio = ft.Container(self.rotulo, alignment=ft.Alignment.CENTER, expand=True) if largo else ft.Container(self.rotulo, width=largura, alignment=ft.Alignment.CENTER)
         conteudo = pilula(
             ft.Row(
-                [self.dica_anterior, ft.Container(self.rotulo, width=largura, alignment=ft.Alignment.CENTER), self.dica_proximo],
+                [self.dica_anterior, meio, self.dica_proximo],
                 spacing=0,
-                tight=True,
+                tight=not largo,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             )
         )
-        super().__init__(conteudo)
+        super().__init__(conteudo, expand=largo)
 
 
 class SeletorPeriodo(ft.Row):
@@ -481,17 +483,39 @@ class SeletorPeriodo(ft.Row):
             on_change=lambda _: self._trocar_modo(),
             visible=len(modos) > 1,
         )
-        self.navegador = Navegador(self.mover, largura=170)
-        self.hoje = ft.TextButton("Hoje", icon=ft.Icons.TODAY_ROUNDED, on_click=self.voltar, visible=False)
-        super().__init__(
-            controls=[self.modo, self.navegador, self.hoje],
-            spacing=12,
-            run_spacing=12,
-            wrap=True,
-            tight=True,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        )
+        self.compacto = compacto()
+        if self.compacto:
+            self.modo.visible = False
+            self.navegador = Navegador(self.mover, largo=True)
+            self.hoje = ft.IconButton(ft.Icons.TODAY_ROUNDED, tooltip="Voltar para hoje", on_click=self.voltar, visible=False)
+            self.botao_modo = ft.IconButton(ft.Icons.CALENDAR_MONTH_ROUNDED, on_click=self._alternar_modo, visible=len(modos) > 1)
+            super().__init__(
+                controls=[self.modo, self.navegador, self.hoje, self.botao_modo],
+                spacing=4,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            )
+        else:
+            self.navegador = Navegador(self.mover, largura=170)
+            self.hoje = ft.TextButton("Hoje", icon=ft.Icons.TODAY_ROUNDED, on_click=self.voltar, visible=False)
+            super().__init__(
+                controls=[self.modo, self.navegador, self.hoje],
+                spacing=12,
+                run_spacing=12,
+                wrap=True,
+                tight=True,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            )
         self._mostrar()
+
+    def acoes(self, *controles: ft.Control) -> None:
+        if self.compacto:
+            self.controls.extend(controles)
+
+    def _alternar_modo(self, _=None) -> None:
+        outro = [m for m in self.modos if m != self.modo.selected[0]]
+        if outro:
+            self.modo.selected = [outro[0]]
+            self._trocar_modo()
 
     def por_ano(self) -> bool:
         return self.modo.selected[0] == "ano"
@@ -507,12 +531,16 @@ class SeletorPeriodo(ft.Row):
 
     def _mostrar(self) -> None:
         atual = date.today()
+        if getattr(self, "compacto", False) and len(self.modos) > 1:
+            ano = self.por_ano()
+            self.botao_modo.icon = ft.Icons.CALENDAR_VIEW_MONTH_ROUNDED if ano else ft.Icons.CALENDAR_MONTH_ROUNDED
+            self.botao_modo.tooltip = "Ver por mês" if ano else "Ver o ano todo"
         if self.por_ano():
             self.navegador.rotulo.value = str(self.ano)
             self.navegador.dica_anterior.tooltip, self.navegador.dica_proximo.tooltip = "Ano anterior", "Próximo ano"
             self.hoje.visible = self.ano != atual.year
         else:
-            self.navegador.rotulo.value = nome_mes(self.ano, self.mes)
+            self.navegador.rotulo.value = f"{MESES_CURTOS[self.mes - 1]} {self.ano}" if getattr(self, "compacto", False) else nome_mes(self.ano, self.mes)
             self.navegador.dica_anterior.tooltip, self.navegador.dica_proximo.tooltip = "Mês anterior", "Próximo mês"
             self.hoje.visible = (self.ano, self.mes) != (atual.year, atual.month)
 
@@ -540,7 +568,9 @@ class SeletorPeriodo(ft.Row):
 SeletorMes = SeletorPeriodo
 
 
-def linha_filtros(*controles: ft.Control) -> ft.Row:
+def linha_filtros(*controles: ft.Control) -> ft.Control:
+    if compacto():
+        return ft.Column(list(controles), spacing=8)
     return ft.Row(list(controles), spacing=12, run_spacing=12, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
 
 

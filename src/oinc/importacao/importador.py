@@ -74,6 +74,7 @@ class Item:
     prevista: bool = False
     registrado_id: str | None = None
     acao_original: str | None = None
+    transferir: tuple[str, str] | None = None
     par: "Item | None" = field(default=None, repr=False)
 
     @property
@@ -238,6 +239,7 @@ class Importador:
                 if item.par and item.par.acao == "par":
                     item.par.acao = "duplicado"
         self.marcar_registrados(itens)
+        self.parear_com_registrados(itens)
         return sorted(itens, key=lambda i: (i.transacao.data, i.transacao.origem_id))
 
     def marcar_registrados(self, itens: list[Item]) -> None:
@@ -266,6 +268,36 @@ class Importador:
             if livre:
                 usados.add(livre)
                 item.acao_original, item.acao, item.registrado_id = item.acao, "registrado", livre
+
+    def parear_com_registrados(self, itens: list[Item]) -> None:
+        cartoes = {c.id for c in RepositorioContas(self.con).cartoes()}
+        usados: set[str] = set()
+        for item in itens:
+            if item.acao not in ("despesa", "receita") or item.prevista or item.conta_id in cartoes:
+                continue
+            outro = "receita" if item.acao == "despesa" else "despesa"
+            t = item.transacao
+            linhas = self.con.execute(
+                """SELECT id, conta_id, origem_id FROM movimentacao
+                    WHERE excluido = 0 AND tipo = ? AND valor = ? AND conta_id != ? AND origem_id IS NOT NULL
+                      AND data BETWEEN ? AND ? AND lower(trim(descricao)) = lower(trim(?))""",
+                (
+                    outro,
+                    item.valor,
+                    item.conta_id,
+                    (t.data - timedelta(days=1)).isoformat(),
+                    (t.data + timedelta(days=1)).isoformat(),
+                    item.descricao,
+                ),
+            ).fetchall()
+            for id_, conta_id, _ in linhas:
+                if id_ in usados or conta_id in cartoes:
+                    continue
+                usados.add(id_)
+                saida, entrada = (item.conta_id, conta_id) if item.acao == "despesa" else (conta_id, item.conta_id)
+                item.acao_original, item.acao, item.registrado_id, item.transferir = item.acao, "converter", id_, (saida, entrada)
+                item.revisar = False
+                break
 
     def parcelas_futuras(self, item: Item) -> list[Item]:
         futuras = []
@@ -366,6 +398,17 @@ class Importador:
                         "UPDATE movimentacao SET valor = ?, data = ?, fatura = ? WHERE origem_id = ? AND excluido = 0",
                         (item.valor, t.data.isoformat(), t.fatura or None, t.origem_id),
                     )
+                continue
+            if item.acao == "converter":
+                saida, entrada = item.transferir
+                with self.con:
+                    self.con.execute(
+                        """UPDATE movimentacao SET tipo = 'transferencia', conta_id = ?, conta_destino_id = ?, categoria_id = NULL,
+                               metodo = NULL, descricao = 'Transferência entre contas', origem_id = origem_id || '+' || ?, atualizado_em = ?
+                           WHERE id = ?""",
+                        (saida, entrada, t.origem_id, agora(), item.registrado_id),
+                    )
+                contagem["transferencias"] += 1
                 continue
             if item.acao == "registrado":
                 origem = f"{t.origem_id}+{item.par.transacao.origem_id}" if item.par else t.origem_id

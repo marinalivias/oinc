@@ -144,6 +144,9 @@ MIGRACOES = [
     """
     ALTER TABLE conta ADD COLUMN rendimento REAL;
     """,
+    """
+    ALTER TABLE cofrinho ADD COLUMN rendimento REAL;
+    """,
 ]
 
 

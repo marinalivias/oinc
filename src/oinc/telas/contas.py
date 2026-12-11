@@ -311,7 +311,7 @@ class TelaContas(ft.Column):
         if conta and conta.tipo == "cartao":
             self.ir_para and self.ir_para("Cartões")
             return
-        nome = ft.TextField(label="Nome", value=conta.nome if conta else "", hint_text="Nubank, Carteira, Poupança...", autofocus=True, expand=True)
+        nome = ft.TextField(label="Nome", value=conta.nome if conta else "", hint_text="Conta corrente, Carteira, Poupança...", autofocus=True, expand=True)
         tipo = ft.Dropdown(
             label="Tipo",
             options=[ft.DropdownOption(key=k, text=v) for k, v in TIPOS_CONTA.items() if k != "cartao"],

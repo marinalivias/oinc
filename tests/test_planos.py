@@ -125,3 +125,16 @@ def test_previsao_soma_rendimento_da_conta(con):
 def test_rendimento_fora_do_limite(con):
     with pytest.raises(ErroValidacao):
         RepositorioContas(con).salvar(Conta(nome="Errada", rendimento=12))
+
+
+def test_previsao_soma_rendimento_do_cofrinho(con, conta):
+    from oinc.modelos import Cofrinho
+    from oinc.repositorios.cofrinhos import RepositorioCofrinhos
+
+    repo = RepositorioCofrinhos(con)
+    viagem = repo.salvar(Cofrinho(nome="Viagem", meta=500000, rendimento=1.0))
+    repo.movimentar(viagem.id, conta.id, 50000, "2026-06-01")
+    previstos = projetar(con, 1, hoje=HOJE)
+    assert previstos[1].partes["Rendimentos"] == 500
+    sem_cofrinhos = projetar(con, 1, hoje=HOJE, somar_cofrinhos=False)
+    assert "Rendimentos" not in sem_cofrinhos[1].partes

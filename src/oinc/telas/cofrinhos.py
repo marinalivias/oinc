@@ -80,6 +80,8 @@ class TelaCofrinhos(ft.Column):
             rodape = f"Até {MESES[prazo.month - 1].lower()} de {prazo.year}: guarde {formatar(mensal or 0)} por mês"
         else:
             rodape = f"Faltam {formatar(c.meta - guardado)}"
+        if c.rendimento and guardado > 0:
+            rodape += f". Rende cerca de {formatar(round(guardado * c.rendimento / 100))} por mês"
         return realce(ft.Container(
             ft.Column(
                 [
@@ -337,6 +339,14 @@ class TelaCofrinhos(ft.Column):
         )
 
         no_saldo = ft.Switch(label="Contar no saldo atual", value=bool(c.contar_no_saldo) if c else False)
+        rende = ft.TextField(
+            label="Rende por mês (%)",
+            value=f"{c.rendimento:.2f}".replace(".", ",") if c and c.rendimento else "",
+            hint_text="Ex.: 0,85",
+            helper="Vazio se não rende. 100% do CDI dá uns 0,85",
+            suffix=ft.Text("%"),
+            expand=True,
+        )
         explicacao_saldo = ComoFunciona(
             "Ligado: o que está aqui soma no Saldo atual do Início, como dinheiro disponível (bom para caixinhas que você usa no dia a dia). "
             "Desligado: fica separado, como dinheiro guardado.",
@@ -360,6 +370,12 @@ class TelaCofrinhos(ft.Column):
                     prazo.error = "Use mm/aaaa"
                     dialogo.update()
                     return
+            try:
+                taxa = float(rende.value.replace("%", "").replace(",", ".").strip()) if (rende.value or "").strip() else None
+            except ValueError:
+                rende.error = "Use um número, como 0,85"
+                dialogo.update()
+                return
             novo = Cofrinho(
                 nome=nome.value,
                 meta=centavos,
@@ -367,6 +383,7 @@ class TelaCofrinhos(ft.Column):
                 cor=cor.value,
                 icone=simbolo.value,
                 contar_no_saldo=1 if no_saldo.value else 0,
+                rendimento=taxa,
             )
             if c:
                 novo.id = c.id
@@ -383,7 +400,7 @@ class TelaCofrinhos(ft.Column):
             modal=True,
             title=ft.Text("Editar cofrinho" if c else "Novo cofrinho"),
             content=ft.Container(
-                ft.Column([ft.Row([nome]), par(meta, prazo), par(simbolo, cor), no_saldo, explicacao_saldo], tight=True, spacing=14),
+                ft.Column([ft.Row([nome]), par(meta, prazo), par(simbolo, cor), ft.Row([rende]), no_saldo, explicacao_saldo], tight=True, spacing=14),
                 width=460,
             ),
             actions=[

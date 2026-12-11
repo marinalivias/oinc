@@ -69,7 +69,7 @@ def escolher_contas(page: ft.Page, con: sqlite3.Connection, lidos: dict, continu
             dense=True,
             expand=True,
         )
-        nome = ft.TextField(label="Nome da conta nova", value=NOMES_BANCO[banco], dense=True, visible=escolha.value == NOVA)
+        nome = ft.TextField(label="Nome da conta nova", value="Cartão de crédito" if cartao else "Conta corrente", dense=True, visible=escolha.value == NOVA)
 
         def mudar(_, escolha=escolha, nome=nome):
             nome.visible = escolha.value == NOVA
@@ -77,11 +77,11 @@ def escolher_contas(page: ft.Page, con: sqlite3.Connection, lidos: dict, continu
 
         escolha.on_select = mudar
         campos[banco] = (escolha, nome, info)
-        tipo = "Fatura do cartão" if cartao else "Extrato"
+        tipo = "Fatura de cartão" if cartao else "Extrato de conta"
         linhas.append(
             ft.Column(
                 [
-                    ft.Text(f"{tipo} {NOMES_BANCO[banco].replace('Cartão ', '')}: {quantas} lançamentos", font_family=FONTE_SEMI),
+                    ft.Text(f"{tipo}: {quantas} lançamentos", font_family=FONTE_SEMI),
                     ft.Row([escolha]),
                     nome,
                 ],
@@ -120,7 +120,7 @@ def escolher_contas(page: ft.Page, con: sqlite3.Connection, lidos: dict, continu
 
 async def importar_extratos(page: ft.Page, con: sqlite3.Connection, ao_terminar) -> None:
     arquivos = await seletor_arquivos(page).pick_files(
-        dialog_title="Escolha extratos e faturas (PDF ou CSV do Nubank, PDF do Mercado Pago)",
+        dialog_title="Escolha extratos e faturas em PDF ou CSV",
         allowed_extensions=["pdf", "csv"],
         allow_multiple=True,
     )
@@ -144,7 +144,7 @@ async def importar_extratos(page: ft.Page, con: sqlite3.Connection, ao_terminar)
         lidos[banco] = (quantas + len(lidas), info or info_antiga)
         transacoes += lidas
     if not transacoes:
-        avisar(page, "Não consegui ler esses arquivos. Use o PDF do extrato do Nubank ou do Mercado Pago.", erro=True)
+        avisar(page, "Não reconheci esses arquivos. Use o PDF ou CSV do extrato da conta ou da fatura do cartão.", erro=True)
         return
 
     def continuar(contas: dict[str, str]) -> None:
@@ -177,7 +177,7 @@ def revisar_dialogo(page, con, importador, itens, nao_lidos, ao_terminar) -> Non
         opcoes[tipo] = lista
 
     novos = [i for i in itens if i.acao in ("despesa", "receita")]
-    transferencias = [i for i in itens if i.acao == "transferencia"]
+    transferencias = [i for i in itens if i.acao in ("transferencia", "converter")]
     caixinhas = [i for i in itens if i.acao == "cofrinho"]
     duplicados = [i for i in itens if i.acao == "duplicado"]
     registrados = [i for i in itens if i.acao == "registrado"]
@@ -197,27 +197,25 @@ def revisar_dialogo(page, con, importador, itens, nao_lidos, ao_terminar) -> Non
             item.categoria_id = escolha.value
 
         escolha.on_select = mudar
-        return ft.Row(
+        nome = ft.Column(
             [
-                ft.Column(
-                    [
-                        ft.Text(item.descricao, font_family=FONTE_SEMI, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS),
-                        ft.Text(formatar_data(item.transacao.data), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                    ],
-                    spacing=0,
-                    expand=True,
-                ),
-                ft.Text(
-                    formatar(item.valor if item.acao == "receita" else -item.valor, sinal=True),
-                    color=COR_RECEITA if item.acao == "receita" else COR_DESPESA,
-                    font_family=FONTE_BOLD,
-                    width=110,
-                    text_align=ft.TextAlign.RIGHT,
-                ),
-                escolha,
+                ft.Text(item.descricao, font_family=FONTE_SEMI, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                ft.Text(formatar_data(item.transacao.data), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             ],
-            spacing=10,
+            spacing=0,
+            expand=True,
         )
+        valor = ft.Text(
+            formatar(item.valor if item.acao == "receita" else -item.valor, sinal=True),
+            color=COR_RECEITA if item.acao == "receita" else COR_DESPESA,
+            font_family=FONTE_BOLD,
+        )
+        if compacto():
+            escolha.width = None
+            escolha.expand = True
+            return ft.Column([ft.Row([nome, valor], spacing=10), ft.Row([escolha])], spacing=6)
+        valor.width, valor.text_align = 110, ft.TextAlign.RIGHT
+        return ft.Row([nome, valor, escolha], spacing=10)
 
     resumo = [
         f"{len(novos)} lançamentos novos",
@@ -246,21 +244,19 @@ def revisar_dialogo(page, con, importador, itens, nao_lidos, ao_terminar) -> Non
             def trocar(e):
                 item.acao = item.acao_original if e.control.value else "registrado"
 
-            return ft.Row(
+            nome = ft.Column(
                 [
-                    ft.Column(
-                        [
-                            ft.Text(item.descricao, font_family=FONTE_SEMI, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS),
-                            ft.Text(formatar_data(item.transacao.data), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                        ],
-                        spacing=0,
-                        expand=True,
-                    ),
-                    ft.Text(formatar(item.valor), font_family=FONTE_BOLD),
-                    ft.Checkbox(label="Importar mesmo assim", value=False, on_change=trocar),
+                    ft.Text(item.descricao, font_family=FONTE_SEMI, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                    ft.Text(formatar_data(item.transacao.data), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                 ],
-                spacing=10,
+                spacing=0,
+                expand=True,
             )
+            valor = ft.Text(formatar(item.valor), font_family=FONTE_BOLD)
+            marcar = ft.Checkbox(label="Importar mesmo assim", value=False, on_change=trocar)
+            if compacto():
+                return ft.Column([ft.Row([nome, valor], spacing=10), marcar], spacing=2)
+            return ft.Row([nome, valor, marcar], spacing=10)
 
         conteudo += [
             ft.Divider(),
@@ -283,7 +279,7 @@ def revisar_dialogo(page, con, importador, itens, nao_lidos, ao_terminar) -> Non
         janela_dialogo(
             modal=True,
             title=ft.Text("Importar extratos"),
-            content=ft.Container(ft.Column(conteudo, spacing=8, scroll=ft.ScrollMode.AUTO), width=720, height=480),
+            content=ft.Container(ft.Column(conteudo, spacing=12 if compacto() else 8, scroll=None if compacto() else ft.ScrollMode.AUTO), width=720, height=None if compacto() else 480),
             actions=[
                 ft.TextButton("Cancelar", on_click=lambda _: page.pop_dialog()),
                 ft.FilledButton("Importar", icon=ft.Icons.DOWNLOAD_DONE_ROUNDED, on_click=confirmar, disabled=not (novos or transferencias or caixinhas)),

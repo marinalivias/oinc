@@ -42,3 +42,10 @@ path = "src"
 [tool.flet.android]
 adaptive_icon_background = "#FFFFFF"
 res_dir = "android/res"
+
+[tool.flet.deep_linking]
+scheme = "oinc"
+host = "app"
+
+[tool.flet.flutter.pubspec.dependencies.oinc_widget]
+path = "../../android/oinc_widget"

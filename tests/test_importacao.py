@@ -229,3 +229,23 @@ def test_lancamento_manual_nao_entra_de_novo(con):
     assert spotify[0].origem_id
     novo = Importador(con, importador.contas).preparar(transacoes)
     assert not [i for i in novo if i.acao in ("despesa", "receita", "transferencia", "cofrinho", "registrado")]
+
+
+def test_transferencia_entre_contas_importada_em_partes(con):
+    contas = RepositorioContas(con)
+    banco_a = contas.salvar(Conta("Banco A"))
+    banco_b = contas.salvar(Conta("Banco B"))
+    entrada = Transacao("nubank", date(2026, 3, 7), "Transferência recebida pelo Pix", 50000, "a|1", "Fulana de Tal - 000")
+    saida = Transacao("mercadopago", date(2026, 3, 7), "Transferência Pix enviada", -50000, "b|1", "Fulana de Tal")
+    primeiro = Importador(con, {"nubank": banco_a.id})
+    primeiro.aplicar(primeiro.preparar([entrada]))
+    nome = RepositorioMovimentacoes(con).listar()[0].descricao
+    assert limpar(saida) == nome
+    segundo = Importador(con, {"mercadopago": banco_b.id})
+    itens = segundo.preparar([saida])
+    assert [i.acao for i in itens] == ["converter"]
+    contagem = segundo.aplicar(itens)
+    assert contagem["transferencias"] == 1
+    movs = RepositorioMovimentacoes(con).listar()
+    assert len(movs) == 1
+    assert (movs[0].tipo, movs[0].conta_id, movs[0].conta_destino_id) == ("transferencia", banco_b.id, banco_a.id)

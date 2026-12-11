@@ -162,6 +162,14 @@ def icone_notificacao() -> None:
         branco.save(pasta / "ic_stat_oinc.png")
 
 
+WIDGET = Path(__file__).resolve().parent.parent / "android" / "oinc_widget" / "android" / "src" / "main" / "res" / "drawable-nodpi"
+
+
+def imagem_widget() -> None:
+    WIDGET.mkdir(parents=True, exist_ok=True)
+    cairosvg.svg2png(bytestring=ARQUIVOS["mascote.svg"].encode(), write_to=str(WIDGET / "oinc_porco.png"), output_width=144, output_height=144)
+
+
 def main() -> None:
     PASTA.mkdir(parents=True, exist_ok=True)
     for nome, conteudo in ARQUIVOS.items():
@@ -174,6 +182,7 @@ def main() -> None:
             output_height=tamanho,
         )
     icone_notificacao()
+    imagem_widget()
     print(f"Icones gerados em {PASTA} e {ANDROID_RES}")
 
 

@@ -423,7 +423,7 @@ class TelaCartoes(ft.Column):
         )
 
     def formulario(self, c: Conta | None = None) -> None:
-        nome = ft.TextField(label="Nome", value=c.nome if c else "", hint_text="Cartão Nubank", autofocus=True, expand=True)
+        nome = ft.TextField(label="Nome", value=c.nome if c else "", hint_text="Ex.: Cartão de crédito", autofocus=True, expand=True)
         fechamento = ft.TextField(label="Dia de fechamento", value=str(c.dia_fechamento) if c else "", input_filter=ft.NumbersOnlyInputFilter(), expand=True)
         vencimento = ft.TextField(label="Dia de vencimento", value=str(c.dia_vencimento) if c else "", input_filter=ft.NumbersOnlyInputFilter(), expand=True)
         limite = ft.TextField(label="Limite (opcional)", prefix=ft.Text("R$ "), value=formatar(c.limite).removeprefix("R$ ") if c and c.limite else "", expand=True)

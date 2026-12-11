@@ -198,6 +198,8 @@ class TelaInicio(ft.Column):
             self.anunciar(novos)
 
     def anunciar(self, novos: list) -> None:
+        if compacto():
+            return
         for aviso in novos[:3]:
             notificar(
                 self._page,

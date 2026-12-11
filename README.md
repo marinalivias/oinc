@@ -11,7 +11,7 @@
 - **Cartões:** fatura por fatura, parcelas e limite
 - **Planejamento:** previsão do saldo, "posso comprar?", metas e orçamento por categoria
 - **Gráficos, Cofrinhos, Contas e Categorias**
-- **Importação** de extratos e faturas em PDF (Nubank e Mercado Pago) e de boletos
+- **Importação** de extratos e faturas em PDF ou CSV, e de boletos
 - Modo claro e escuro
 
 O executável de Windows é gerado na aba [Actions](../../actions), em "Gerar instaladores". Para rodar pelo código:

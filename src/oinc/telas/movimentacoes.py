@@ -399,6 +399,12 @@ class TelaMovimentacoes(ft.Column):
             on_change=lambda _: self.atualizar(),
             width=340,
         )
+        self.botao_busca = ft.IconButton(ft.Icons.SEARCH_ROUNDED, tooltip="Buscar", on_click=self.alternar_busca)
+        self.menu_conta = ft.PopupMenuButton(icon=ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED, tooltip="Escolher a conta", visible=False)
+        if compacto():
+            self.busca.width = None
+            self.busca.visible = False
+            self.seletor.acoes(self.botao_busca, self.menu_conta)
         self.lista = ft.Column(spacing=12)
         self.painel = ft.Column(spacing=12)
         self.totais = ft.Text(color=ft.Colors.ON_SURFACE_VARIANT)
@@ -463,6 +469,17 @@ class TelaMovimentacoes(ft.Column):
     def desfocar(self) -> None:
         self.foco = None
         self.atualizar()
+
+    def alternar_busca(self, _=None):
+        self.busca.visible = not self.busca.visible
+        if not self.busca.visible and self.busca.value:
+            self.busca.value = ""
+            self.recarregar()
+        self._page.update()
+
+    def escolher_conta(self, chave: str) -> None:
+        self.filtro_conta.value = chave
+        self.mudar_conta(None)
 
     def mudar_conta(self, _):
         preferencias.salvar("lanc_conta", None if self.filtro_conta.value == TODAS else self.filtro_conta.value)
@@ -584,7 +601,10 @@ class TelaMovimentacoes(ft.Column):
         entrou = sum(m["valor"] for m in movs if m["tipo"] == "receita")
         valor_dia = date.fromisoformat(dia)
         nome = data_amigavel(dia)
-        if nome in ("Hoje", "Ontem"):
+        if compacto():
+            if nome not in ("Hoje", "Ontem"):
+                nome = f"{DIAS_SEMANA[valor_dia.weekday()][:3]}, {valor_dia.day} {MESES[valor_dia.month - 1][:3].lower()}"
+        elif nome in ("Hoje", "Ontem"):
             nome = f"{nome}, {valor_dia.day} de {MESES[valor_dia.month - 1].lower()}"
         else:
             nome = f"{DIAS_SEMANA[valor_dia.weekday()]}, {valor_dia.day} de {MESES[valor_dia.month - 1].lower()}"
@@ -597,8 +617,10 @@ class TelaMovimentacoes(ft.Column):
             ft.Column(
                 [
                     ft.Row(
-                        [ft.Text(nome, font_family=FONTE_BOLD, size=14), ft.Row(resumo, spacing=10)],
+                        [ft.Text(nome, font_family=FONTE_BOLD, size=14), ft.Row(resumo, spacing=10, tight=True)],
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        wrap=True,
+                        run_spacing=2,
                     ),
                     ft.Column([self.item(m, mostrar_data=False) for m in movs], spacing=0),
                 ],
@@ -712,7 +734,15 @@ class TelaMovimentacoes(ft.Column):
     def recarregar(self) -> None:
         contas = RepositorioContas(self.con).listar()
         self.varias_contas = len(contas) > 1
-        self.filtro_conta.visible = self.varias_contas
+        self.filtro_conta.visible = self.varias_contas and not compacto()
+        self.menu_conta.visible = self.varias_contas and compacto()
+        escolhida = self.filtro_conta.value or TODAS
+        self.menu_conta.items = [
+            ft.PopupMenuItem(content=nome, checked=chave == escolhida, on_click=lambda _, chave=chave: self.escolher_conta(chave))
+            for chave, nome in [(TODAS, "Todas as contas")] + [(c.id, c.nome) for c in contas]
+        ]
+        self.menu_conta.icon = ft.Icons.ACCOUNT_BALANCE_WALLET_ROUNDED if escolhida != TODAS else ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED
+        self.menu_conta.icon_color = ft.Colors.PRIMARY if escolhida != TODAS else None
         self.filtro_conta.options = [ft.DropdownOption(key=TODAS, text="Todas as contas")] + [
             ft.DropdownOption(key=c.id, text=c.nome) for c in contas
         ]
