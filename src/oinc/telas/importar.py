@@ -58,21 +58,22 @@ def escolher_contas(page: ft.Page, con: sqlite3.Connection, lidos: dict, continu
     repo = RepositorioContas(con)
     campos = {}
     linhas = []
-    for banco, (quantas, info) in lidos.items():
+    for banco, (quantas, info, nomes) in lidos.items():
         cartao = banco == "nubank_cartao"
         contas = repo.cartoes() if cartao else [c for c in repo.listar() if c.tipo != "cartao"]
-        sugerida = sugerir_conta(con, banco)
         escolha = ft.Dropdown(
-            label="Conta",
+            label="Escolha a conta",
             options=[ft.DropdownOption(key=c.id, text=c.nome) for c in contas] + [ft.DropdownOption(key=NOVA, text="Criar conta nova")],
-            value=sugerida or NOVA,
+            value=None if contas else NOVA,
             dense=True,
             expand=True,
         )
-        nome = ft.TextField(label="Nome da conta nova", value="Cartão de crédito" if cartao else "Conta corrente", dense=True, visible=escolha.value == NOVA)
+        nome = ft.TextField(label="Nome da conta nova", hint_text="Cartão de crédito" if cartao else "Conta corrente", dense=True, visible=escolha.value == NOVA)
 
         def mudar(_, escolha=escolha, nome=nome):
             nome.visible = escolha.value == NOVA
+            escolha.error = None
+            escolha.update()
             nome.update()
 
         escolha.on_select = mudar
@@ -82,6 +83,7 @@ def escolher_contas(page: ft.Page, con: sqlite3.Connection, lidos: dict, continu
             ft.Column(
                 [
                     ft.Text(f"{tipo}: {quantas} lançamentos", font_family=FONTE_SEMI),
+                    ft.Text(", ".join(nomes), size=12, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
                     ft.Row([escolha]),
                     nome,
                 ],
@@ -91,6 +93,15 @@ def escolher_contas(page: ft.Page, con: sqlite3.Connection, lidos: dict, continu
 
     def confirmar(_):
         contas = {}
+        for escolha, nome, _info in campos.values():
+            if not escolha.value:
+                escolha.error = "Escolha uma conta ou crie uma nova"
+                escolha.update()
+                return
+            if escolha.value == NOVA and not (nome.value or "").strip():
+                nome.error = "Dê um nome para a conta"
+                nome.update()
+                return
         for banco, (escolha, nome, info) in campos.items():
             if escolha.value == NOVA:
                 texto = (nome.value or "").strip()
@@ -127,7 +138,7 @@ async def importar_extratos(page: ft.Page, con: sqlite3.Connection, ao_terminar)
     if not arquivos:
         return
     transacoes = []
-    lidos: dict[str, tuple[int, object]] = {}
+    lidos: dict[str, tuple[int, object, list[str]]] = {}
     nao_lidos = []
     for arquivo in arquivos:
         if not arquivo.path:
@@ -140,8 +151,8 @@ async def importar_extratos(page: ft.Page, con: sqlite3.Connection, ao_terminar)
         if not banco:
             nao_lidos.append(arquivo.name)
             continue
-        quantas, info_antiga = lidos.get(banco, (0, None))
-        lidos[banco] = (quantas + len(lidas), info or info_antiga)
+        quantas, info_antiga, nomes = lidos.get(banco, (0, None, []))
+        lidos[banco] = (quantas + len(lidas), info or info_antiga, nomes + [arquivo.name])
         transacoes += lidas
     if not transacoes:
         avisar(page, "Não reconheci esses arquivos. Use o PDF ou CSV do extrato da conta ou da fatura do cartão.", erro=True)

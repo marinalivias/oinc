@@ -8,7 +8,7 @@ from oinc.repositorios.contas_fixas import RepositorioContasFixas
 from oinc.servicos.cartao import fatura
 from oinc.servicos.planos import orcamento_mes
 from oinc.servicos.previsao import projetar
-from oinc.util import formatar, somar_meses
+from oinc.util import somar_meses
 
 HORA_LEMBRETE = time(9, 0)
 
@@ -34,14 +34,14 @@ class Lembrete:
 
 def _quando(dias: int) -> str:
     if dias == 0:
-        return "vence hoje"
+        return "Vence hoje"
     if dias == 1:
-        return "vence amanhã"
-    return f"vence em {dias} dias"
+        return "Vence amanhã"
+    return f"Vence em {dias} dias"
 
 
 def _atraso(dias: int) -> str:
-    return "venceu ontem" if dias == 1 else f"venceu há {dias} dias"
+    return "Venceu ontem" if dias == 1 else f"Venceu há {dias} dias"
 
 
 def _faturas_abertas(con: sqlite3.Connection, hoje: date, meses: tuple[int, ...]):
@@ -49,9 +49,8 @@ def _faturas_abertas(con: sqlite3.Connection, hoje: date, meses: tuple[int, ...]
         for passo in meses:
             ano, mes = somar_meses(hoje.year, hoje.month, passo)
             f = fatura(con, cartao, ano, mes)
-            falta = f.total - f.pago
-            if falta > 0:
-                yield cartao, ano, mes, f, falta
+            if f.total - f.pago > 0:
+                yield cartao, ano, mes, f
 
 
 def avisos(con: sqlite3.Connection, hoje: date | None = None) -> list[Aviso]:
@@ -63,41 +62,34 @@ def avisos(con: sqlite3.Connection, hoje: date | None = None) -> list[Aviso]:
     for fixa, pago in repo.situacao_mes(hoje.year, hoje.month):
         if pago or fixa.dia_flexivel:
             continue
-        valor = formatar(repo.valor_estimado(fixa, hoje.year, hoje.month))
         dias = fixa.dia - hoje.day
         chave = f"fixa:{fixa.id}:{mes_atual}"
         if dias < 0:
-            lista.append(Aviso(chave, f"{fixa.descricao} atrasada", f"{valor}, {_atraso(-dias)}", "Planejamento", True, "fixas"))
+            lista.append(Aviso(chave, f"{fixa.descricao} atrasada", _atraso(-dias), "Planejamento", True, "fixas"))
         elif dias <= 3:
-            lista.append(Aviso(chave, fixa.descricao, f"{valor}, {_quando(dias)}", "Planejamento", dias == 0, "fixas"))
+            lista.append(Aviso(chave, fixa.descricao, _quando(dias), "Planejamento", dias == 0, "fixas"))
 
-    for cartao, ano, mes, f, falta in _faturas_abertas(con, hoje, (-1, 0, 1)):
+    for cartao, ano, mes, f in _faturas_abertas(con, hoje, (-1, 0, 1)):
         if hoje < f.fechamento:
             continue
         dias = (f.vencimento - hoje).days
         chave = f"fatura:{cartao.id}:{ano}-{mes:02d}"
         if dias < 0:
-            lista.append(Aviso(chave, f"Fatura {cartao.nome} atrasada", f"{formatar(falta)}, {_atraso(-dias)}", "Cartões", True, fatura=(cartao.id, ano, mes)))
+            lista.append(Aviso(chave, f"Fatura {cartao.nome} atrasada", _atraso(-dias), "Cartões", True, fatura=(cartao.id, ano, mes)))
         elif dias <= 5:
-            lista.append(Aviso(chave, f"Fatura {cartao.nome}", f"{formatar(falta)}, {_quando(dias)}", "Cartões", dias == 0, fatura=(cartao.id, ano, mes)))
+            lista.append(Aviso(chave, f"Fatura {cartao.nome}", _quando(dias), "Cartões", dias == 0, fatura=(cartao.id, ano, mes)))
 
     for item in orcamento_mes(con, hoje.year, hoje.month):
         if not item.limite:
             continue
         if item.parte > 1:
-            lista.append(
-                Aviso(f"limite:{item.categoria_id}:{mes_atual}:passou", f"{item.nome} passou do limite", f"{formatar(item.gasto)} de {formatar(item.limite)}", "Planejamento", aba="orcamento")
-            )
+            lista.append(Aviso(f"limite:{item.categoria_id}:{mes_atual}:passou", f"{item.nome} passou do limite", "Confira o orçamento do mês", "Planejamento", aba="orcamento"))
         elif item.parte >= 0.9:
-            lista.append(
-                Aviso(f"limite:{item.categoria_id}:{mes_atual}:quase", f"{item.nome} quase no limite", f"Sobram {formatar(item.limite - item.gasto)}", "Planejamento", aba="orcamento")
-            )
+            lista.append(Aviso(f"limite:{item.categoria_id}:{mes_atual}:quase", f"{item.nome} quase no limite", "Confira o orçamento do mês", "Planejamento", aba="orcamento"))
 
     previstos = projetar(con, 1, hoje=hoje)
     if previstos and previstos[0].saldo < 0:
-        lista.append(
-            Aviso(f"saldo:{mes_atual}", "Saldo pode ficar negativo", f"Previsão para o fim do mês: {formatar(previstos[0].saldo)}", "Planejamento", aba="previsao")
-        )
+        lista.append(Aviso(f"saldo:{mes_atual}", "Saldo pode ficar negativo", "Confira a previsão do mês", "Planejamento", aba="previsao"))
 
     return sorted(lista, key=lambda a: not a.urgente)
 
@@ -106,7 +98,7 @@ def lembretes(con: sqlite3.Connection, agora: datetime | None = None, dias: int 
     agora = agora or datetime.now()
     hoje = agora.date()
     limite = hoje + timedelta(days=dias)
-    vencimentos: list[tuple[str, date, str, str]] = []
+    vencimentos: list[tuple[str, date, str]] = []
 
     repo = RepositorioContasFixas(con)
     for passo in (0, 1):
@@ -118,20 +110,27 @@ def lembretes(con: sqlite3.Connection, agora: datetime | None = None, dias: int 
                 dia = date(ano, mes, fixa.dia)
             except ValueError:
                 continue
-            valor = formatar(repo.valor_estimado(fixa, ano, mes))
-            vencimentos.append((f"fixa:{fixa.id}:{ano}-{mes:02d}", dia, fixa.descricao, valor))
+            vencimentos.append((f"fixa:{fixa.id}:{ano}-{mes:02d}", dia, fixa.descricao))
 
-    for cartao, ano, mes, f, falta in _faturas_abertas(con, hoje, (0, 1)):
-        vencimentos.append((f"fatura:{cartao.id}:{ano}-{mes:02d}", f.vencimento, f"Fatura {cartao.nome}", formatar(falta)))
+    for cartao, ano, mes, f in _faturas_abertas(con, hoje, (-1, 0, 1)):
+        if f.vencimento >= hoje or hoje >= f.fechamento:
+            vencimentos.append((f"fatura:{cartao.id}:{ano}-{mes:02d}", f.vencimento, f"Fatura {cartao.nome}"))
 
     lista = []
-    for chave, dia, titulo, valor in vencimentos:
-        if not hoje <= dia <= limite:
+    for chave, dia, titulo in vencimentos:
+        if dia > limite:
             continue
-        for antes, texto in ((1, "vence amanhã"), (0, "vence hoje")):
-            quando = datetime.combine(dia - timedelta(days=antes), HORA_LEMBRETE)
+        if dia >= hoje:
+            for antes in (3, 1, 0):
+                quando = datetime.combine(dia - timedelta(days=antes), HORA_LEMBRETE)
+                if quando > agora:
+                    lista.append(Lembrete(f"{chave}:{antes}", quando, titulo, _quando(antes)))
+        for depois in range(1, 8):
+            if dia + timedelta(days=depois) < hoje:
+                continue
+            quando = datetime.combine(dia + timedelta(days=depois), HORA_LEMBRETE)
             if quando > agora:
-                lista.append(Lembrete(f"{chave}:{antes}", quando, titulo, f"{valor}, {texto}"))
+                lista.append(Lembrete(f"{chave}:atraso{depois}", quando, f"{titulo} atrasada", _atraso(depois)))
     return sorted(lista, key=lambda l: l.quando)
 
 

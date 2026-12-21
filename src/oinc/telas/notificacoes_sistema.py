@@ -90,7 +90,15 @@ class NotificacoesSistema:
             "Ativadas para o Oinc" if ativas else "Desativadas: libere nas configurações do celular",
             color=None if ativas else ft.Colors.ERROR,
         )
-        linhas = [estado, ft.Text(f"{agendadas} lembretes agendados para os próximos vencimentos", size=12, color=ft.Colors.ON_SURFACE_VARIANT)]
+        linhas = [
+            estado,
+            ft.Text(f"{agendadas} lembretes agendados para os próximos vencimentos", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+            ft.Text(
+                "Se os lembretes só chegam com o app aberto, deixe a bateria do Oinc sem restrição nas configurações do celular.",
+                size=12,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+            ),
+        ]
         if self.erro:
             linhas.append(ft.Text(f"Último erro: {self.erro}", size=12, color=ft.Colors.ERROR, selectable=True))
 
