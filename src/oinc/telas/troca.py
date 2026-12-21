@@ -218,12 +218,18 @@ class TelaDados(ft.Column):
             return
         if not caminho and not self._page.web:
             return
-        if caminho and not self._page.web:
-            arquivo = Path(caminho)
-            if not arquivo.exists() or arquivo.stat().st_size == 0:
-                arquivo.write_bytes(conteudo)
+        celular = self._page.platform in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS)
+        if caminho and not self._page.web and not celular:
+            try:
+                arquivo = Path(caminho)
+                if not arquivo.exists() or arquivo.stat().st_size == 0:
+                    arquivo.write_bytes(conteudo)
+            except OSError:
+                avisar(self._page, "Não consegui salvar o arquivo.", erro=True)
+                return
         total = len(dados["tabelas"]["movimentacao"])
-        avisar(self._page, f"Exportei {total} {'lançamento' if total == 1 else 'lançamentos'} para {Path(caminho).name if caminho else nome}")
+        destino = Path(caminho).name if caminho and not celular else nome
+        avisar(self._page, f"Exportei {total} {'lançamento' if total == 1 else 'lançamentos'} para {destino}")
 
     async def importar(self, _):
         arquivos = await seletor_arquivos(self._page).pick_files(
